@@ -1,0 +1,209 @@
+# LLM fundamentals — Q1–50
+★ = high priority. All calculations are illustrative, not hardware benchmarks.
+
+## Q1. ★ What is an LLM?
+A large language model learns a probability distribution over token sequences using a neural network. Modern generative models commonly use decoder-only Transformers. Pre-training learns general representations; post-training adapts instruction following, reasoning, domain behavior and alignment. A model is not a deterministic database, so fluent generation does not establish factual correctness.
+
+## Q2. AI vs ML vs deep learning vs GenAI vs LLM?
+AI is the broad field; ML learns patterns from data; deep learning uses multilayer neural networks; generative AI produces new content; LLMs specialize in language/token sequences. An LLM application may also contain retrieval, tools, databases and validation without changing model weights.
+
+## Q3. ★ Define language modeling mathematically.
+$P(x_{1:T})=\prod_t P(x_t|x_{<t})$. Conditional probabilities 0.2, 0.4, 0.5 give joint probability 0.04. Sequence log probability is the sum of token log probabilities, which avoids underflow. This is foundational to SFT, DPO and distillation.
+
+## Q4. ★ What is autoregressive modeling?
+Each token is predicted from its preceding prefix. During teacher-forced training the prefixes are available and computed in parallel; during ordinary inference a sampled token must be appended before predicting the next.
+```mermaid
+flowchart LR
+ A[The] --> B[The sky] --> C[The sky is] --> D[The sky is blue]
+```
+
+## Q5. Base vs instruction vs reasoning models?
+Base: text continuation. Instruction: trained for user requests. Reasoning: may additionally use verified reasoning demonstrations, RLVR, distillation or test-time search. Long reasoning traces do not guarantee correctness, and architectures can be identical.
+
+## Q6. ★ Complete LLM lifecycle?
+```mermaid
+flowchart TD
+ A[Data and tokenizer] --> B[Pretraining]
+ B --> C[Optional domain pretraining]
+ C --> D[SFT]
+ D --> E[Preference alignment]
+ E --> F[Optional reasoning RL]
+ F --> G[Optional distillation and compression]
+ G --> H[Evaluation and serving]
+ H --> I[Monitoring and feedback]
+ I --> D
+```
+Evaluate each checkpoint against target tasks and general regressions. Not every stage is necessary or always in this order.
+
+## Q7. ★ Pre-training vs post-training?
+Pre-training learns broad capabilities from vast text/code using next-token prediction. Post-training uses curated demonstrations, preferences or rewards to improve task performance and behavior. It usually requires less compute, although online RL systems can be expensive. Post-training can improve capabilities, not just politeness.
+
+## Q8. Continued pre-training?
+Continue the base objective on additional domain corpora (e.g. semiconductor documentation). No instruction-answer pairs required. Use appropriate learning rate, quality data and possibly general replay to control forgetting. Compare held-out domain and general performance.
+
+## Q9. ★ Fine-tuning vs instruction tuning?
+Fine-tuning is broad adaptation of a pretrained model. Instruction tuning is supervised adaptation with natural-language requests and desired responses. A classifier fine-tune need not be instruction tuning; DPO is preference-based fine-tuning, not ordinary SFT.
+
+## Q10. Parameters, hyperparameters, activations, gradients, optimizer states?
+Parameters are learned weights, hyperparameters configure training, activations are intermediate input-dependent tensors, gradients are derivatives, and optimizer states are statistics such as Adam moments. Freezing parameters removes their weight gradients/states, but intermediate activations may remain needed.
+
+## Q11. ★ Explain a decoder Transformer.
+```mermaid
+flowchart TD
+ A[Token embeddings] --> B[RMSNorm]
+ B --> C[Causal attention and RoPE]
+ A --> D[Residual add]
+ C --> D
+ D --> E[RMSNorm]
+ E --> F[SwiGLU MLP]
+ D --> G[Residual add]
+ F --> G
+ G --> H[Repeat layers and final norm]
+ H --> I[LM head: vocabulary logits]
+```
+Attention mixes token information; the MLP transforms individual positions; residual paths aid optimization. This is a common pre-norm architecture, not universal.
+
+## Q12. Why Transformers over RNN/LSTM?
+Recurrent networks process time steps serially and can struggle with long-range gradients. Attention offers direct interactions and training-time position parallelism. Dense attention has quadratic sequence arithmetic, unlike recurrent processing, making long contexts challenging.
+
+## Q13. ★ Self-attention?
+$O=\operatorname{softmax}(QK^T/\sqrt{d_k}+M)V$. Each query scores permitted keys, then aggregates associated values. M is zero for allowed positions and negative infinity for forbidden ones. Attention weights are not necessarily faithful explanations.
+
+## Q14. ★ Query, key and value?
+$Q=XW_Q$, $K=XW_K$, $V=XW_V$. Q seeks information; K provides matching features; V carries content. Projection matrices are learned. In GQA/MQA K/V are shared by query heads.
+
+## Q15. ★ Why scale by square root of head dimension?
+Under independent zero-mean unit-variance assumptions, Var(q·k)=d_k. Dividing by sqrt(d_k) stabilizes variance, reducing softmax saturation. For d_k=128 the divisor is 11.31.
+
+## Q16. Numerical attention example.
+Scores [2,1,0] yield weights [0.6652,0.2447,0.0900]. Values [10,20,30] give weighted output approximately 14.25. Real values are vectors. Mask before softmax.
+
+## Q17. ★ Causal masking?
+```text
+        key1 key2 key3 key4
+query1    0   -∞   -∞   -∞
+query2    0    0   -∞   -∞
+query3    0    0    0   -∞
+query4    0    0    0    0
+```
+Prevents leakage from future tokens. A position's logit predicts the next token.
+
+## Q18. Causal, padding and loss masks?
+Causal masks forbid future attention, padding masks exclude artificial positions, loss masks exclude target labels. Prompt tokens remain visible in assistant-only SFT; -100 is a loss label, never a valid input token ID.
+
+## Q19. ★ Multi-head attention?
+Each head has its own projected subspace. $MHA=Concat(h_1,…,h_H)W_O$. For d=4096, H=32, head dimension=128. Outputs are combined by a learned projection.
+
+## Q20. ★ MHA vs GQA vs MQA?
+```mermaid
+flowchart LR
+ subgraph MHA
+ Q1 --> K1[KV1]
+ Q2 --> K2[KV2]
+ end
+ subgraph GQA
+ Q3 --> K3[KV3]
+ Q4 --> K3
+ Q5 --> K4[KV4]
+ Q6 --> K4
+ end
+ subgraph MQA
+ Q7 --> K5[Shared KV]
+ Q8 --> K5
+ Q9 --> K5
+ end
+```
+For 32 query heads, 8 KV heads reduce cache 4× versus MHA; one KV head reduces it 32×. Latency/quality do not necessarily improve proportionally.
+
+## Q21. ★ FFN?
+$FFN(x)=W_2\phi(W_1x+b_1)+b_2$. Expands and projects back, independently per token. Often accounts for much of dense model parameters.
+
+## Q22. SwiGLU?
+$W_d[SiLU(W_gx)\odot W_ux]$, with $SiLU(z)=z\sigma(z)$. Gate and up projections are multiplied elementwise before down projection. Three matrices, not two.
+
+## Q23. ReLU, GELU, SiLU, SwiGLU?
+ReLU=max(0,x); GELU=xΦ(x); SiLU=xσ(x). SwiGLU is a gated FFN architecture rather than a scalar activation. Choice affects gradient flow and parameter budget.
+
+## Q24. ★ Residual connections?
+$y=x+F(x)$, Jacobian $I+J_F$. Identity provides a direct gradient path. Deep models can still become unstable if residual branches or optimization are poorly controlled.
+
+## Q25. ★ LayerNorm?
+$y_i=\gamma_i(x_i-\mu)/\sqrt{\sigma^2+\epsilon}+b_i$. Mean and variance over hidden features per token, unlike batch normalization.
+
+## Q26. ★ RMSNorm?
+$y=\gamma\odot x/\sqrt{mean(x^2)+\epsilon}$. Does not subtract mean; usually no bias. Simpler reductions, commonly used in decoder LLMs. LayerNorm and RMSNorm are not interchangeable without adaptation.
+
+## Q27. Pre-norm versus post-norm?
+Pre-norm: x+F(N(x)); post-norm: N(x+F(x)). Pre-norm offers a more direct residual gradient path, often helping very deep training. Respect checkpoint architecture.
+
+## Q28. LM head?
+Maps each final hidden state into V vocabulary logits. With d=4096 and V=128000, output is 128000 scores per token. Cross-entropy takes logits directly; don't apply softmax first.
+
+## Q29. Weight tying?
+Input embeddings and output head share weights. V=128000, d=4096 saves 524,288,000 parameters. Tied rows receive both input lookup and output gradients.
+
+## Q30. ★ Estimate parameter counts.
+MHA ≈4d² per layer; ordinary FFN ≈2dd_ff; SwiGLU ≈3dd_ff. With d=4096, d_ff=11008, L=32 and tied V=32000, total ≈6.607B excluding biases/norms. GQA attention ≈2d²+2dH_kv d_h.
+
+## Q31. ★ Logits vs probabilities vs log probabilities?
+$p_i=e^{z_i}/\sum_j e^{z_j}$; $\log p_i=z_i-LSE(z)$. Logits are unnormalized; log probabilities are crucial for stable SFT/DPO/PPO/KD. Summing per-token log probabilities gives sequence likelihood.
+
+## Q32. ★ Cross-entropy?
+$H(p,q)=-\sum_i p_i\log q_i$. For one-hot labels, loss=-log q_y. At q_y=.7 loss=.3567; at .1 loss=2.3026. Minimize over supervised tokens.
+
+## Q33. Softmax CE gradient?
+$L=-z_y+\log\sum_j e^{z_j}$, hence $\partial L/\partial z_i=p_i-y_i$. For p=[.7,.2,.1], y=[1,0,0], gradient [-.3,.2,.1].
+
+## Q34. ★ Perplexity?
+$PPL=\exp(mean\ NLL)$. Loss 2 → 7.389; loss 1 → 2.718. Not directly comparable across different tokenizers/corpora; lower PPL does not prove better reasoning or safety.
+
+## Q35. ★ Teacher forcing?
+True previous tokens are inputs during training. BOS,I,love,AI predict I,love,AI,EOS. Training uses causal masks and parallel computation. Most causal LM classes shift labels internally.
+
+## Q36. Exposure bias?
+Teacher-forced prefixes differ from inference-generated prefixes; errors can accumulate. Corrective data, on-policy distillation and online RL may reduce mismatch. Measure full generation quality.
+
+## Q37. ★ Temperature?
+$softmax(z/T)$, T<1 sharpens, T>1 flattens. T=0 is typically implemented as greedy decoding. It doesn't alter weights or guarantee factuality.
+
+## Q38. Top-k?
+Retain k highest-scoring candidates and renormalize. [.4,.25,.15,.12,.08] at k=3 gives [.5,.3125,.1875].
+
+## Q39. ★ Top-p?
+Retain smallest sorted prefix covering at least p probability, then renormalize. From above p=.8 retains first three. Size adapts to probability concentration.
+
+## Q40. Greedy, beam and sampling?
+Greedy chooses argmax per step (not global sequence optimum). Beam keeps multiple hypotheses. Sampling draws from a distribution with optional filters. Choose based on reproducibility, exact tasks or diverse rollouts.
+
+## Q41. ★ Parallel training, sequential inference?
+Ground truth prefixes available during training; causal mask prevents future leakage. Prefill is parallel over known prompt tokens; decode is sequential per request. Continuous batching parallelizes across requests; speculative decoding verifies proposed tokens jointly.
+
+## Q42. ★ Quadratic attention?
+QKᵀ gives T×T scores, O(T²d) work. Doubling T quadruples scores; at 4096 length ≈16.8M per head. FlashAttention reduces HBM traffic, not dense arithmetic complexity.
+
+## Q43. ★ Loss down, benchmark down?
+Verify evaluation, chat template, labels and masking. Audit truncation, data quality, overfit, leakage and learning rate. Compare base and intermediate checkpoints on identical tasks; measure forgetting. Change one factor at a time.
+
+## Q44. ★ Base knows concepts but ignores instructions?
+Use instruction SFT on high-quality demonstrations. Start with PEFT, evaluate adherence and general capability; use DPO if preference mismatch persists. Do not assume knowledge acquisition is needed.
+
+## Q45. ★ Domain terms missing?
+Try continued pretraining for broad domain familiarity, SFT for task behavior, RAG for changing facts and citations. Compare base+RAG, SFT+RAG and domain adapted+SFT+RAG on held-out tasks.
+
+## Q46. ★ 7B on 24 GB GPU?
+BF16 weights ≈14 decimal GB (13.04 GiB). Cache/temporary buffers need extra memory. Full Adam mixed precision can require ~112 GB model states before activations. QLoRA or sharding may be suitable for training.
+
+## Q47. Smaller model outperform larger?
+Data quality, specialization, architecture, distillation, alignment and inference compute matter. A tuned 7B may beat a general 70B on one domain; not necessarily globally.
+
+## Q48. ★ Scaling laws?
+$L(N,D)\approx L_\infty+A/N^\alpha+B/D^\beta$. Empirical diminishing returns; compute-optimal training balances model size and tokens. Not a universal formula for post-training tasks.
+
+## Q49. ★ Estimate FLOPs?
+Dense pretraining approximate $6ND$. 7B × 1T tokens → 4.2×10²² FLOPs. Long attention, sparsity, recomputation and implementation affect actual work. LoRA does not eliminate frozen forward/backward-through-activation work.
+
+## Q50. ★ Select enterprise base model?
+Define capabilities, license, language/tokenization, training/serving hardware, cost and latency. Compare candidates on independent evaluation, then small controlled SFT runs. Pick based on quality-cost Pareto frontier rather than leaderboard rank. Record exact checkpoint, seed, dataset, hardware and evaluation settings.
+
+## Papers
+[Transformer](https://arxiv.org/abs/1706.03762) · [RMSNorm](https://arxiv.org/abs/1910.07467) · [SwiGLU](https://arxiv.org/abs/2002.05202) · [GQA](https://arxiv.org/abs/2305.13245) · [Chinchilla](https://arxiv.org/abs/2203.15556)

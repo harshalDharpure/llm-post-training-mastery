@@ -1,0 +1,715 @@
+# Supervised fine-tuning — Q276–425
+
+Five complementary angles per topic: fundamentals, mechanism, application, diagnosis and design judgment. Formulas use natural logs unless stated. Cases and numbers are illustrative, not measured performance. Code labs at the end are instructional.
+
+## 01. instruction-response SFT
+
+### Q276. What is instruction-response SFT, and why does it matter?
+
+**Fundamental.** Supervised adaptation predicts desired completions conditioned on instructions, improving task behavior with curated examples.
+
+### Q277. How does instruction-response SFT work in practice?
+
+**Mechanism.** Teacher-force target tokens and minimize masked average negative log probability; use checkpoint-compatible template.
+
+### Q278. Base knows a fact but refuses to follow output schema; what tune?
+
+**Scenario / numerical.** Use instruction demonstrations containing valid schema and negative cases; evaluate format and semantic correctness separately.
+
+### Q279. Why can loss improve while instruction following worsens?
+
+**Debugging / analysis.** Check accidental prompt supervision, poor data, truncation and evaluation chat template; compare original checkpoints.
+
+### Q280. When choose SFT before preference alignment?
+
+**Advanced design.** When basic task format and behavior are unreliable, establish a competent policy first; already aligned model may need only preferences.
+
+## 02. conditional maximum likelihood
+
+### Q281. What is conditional maximum likelihood, and why does it matter?
+
+**Fundamental.** Learn response distribution conditioned on prompt rather than unconditional corpus likelihood.
+
+### Q282. How does conditional maximum likelihood work in practice?
+
+**Mechanism.** For pair (x,y), optimize -sum_t log pi(y_t given x,y_<t); use mask to select target tokens.
+
+### Q283. Response probabilities .8,.5,.25: sequence NLL?
+
+**Scenario / numerical.** Negative log(.8*.5*.25)=2.302585; token mean=.767528 nats.
+
+### Q284. Why is sequence NLL biased toward shorter completions in comparison?
+
+**Debugging / analysis.** Product likelihood tends lower with length; compare per-token losses or task metrics when appropriate.
+
+### Q285. How choose sequence vs token mean for SFT?
+
+**Advanced design.** Define desired weighting: every response equally or every token equally; inspect length/domain distribution.
+
+## 03. assistant role boundaries
+
+### Q286. What is assistant role boundaries, and why does it matter?
+
+**Fundamental.** Template marks assistant response and turn termination so target tokens align with behavior learned by checkpoint.
+
+### Q287. How does assistant role boundaries work in practice?
+
+**Mechanism.** Serialize full conversation and obtain reliable token-level assistant spans; supervise response and required terminators only.
+
+### Q288. User text contains literal assistant marker, how prevent false supervision?
+
+**Scenario / numerical.** Use structured role serialization and template-derived spans, not regex searching raw content.
+
+### Q289. Why is the assistant prefix duplicated?
+
+**Debugging / analysis.** Inference prompt added twice or tokenization adds special markers again; inspect IDs and decoded representation.
+
+### Q290. How handle custom tool-call roles?
+
+**Advanced design.** Use checkpoint-supported tool schema/role template; test assistant calls, tool results and final-answer boundaries.
+
+## 04. SFT multi-turn supervision
+
+### Q291. What is SFT multi-turn supervision, and why does it matter?
+
+**Fundamental.** Conversation training may supervise all assistant turns or only selected turns based on task policy.
+
+### Q292. How does SFT multi-turn supervision work in practice?
+
+**Mechanism.** Mask system/user/tool-result spans, preserve history as context; choose final-only if earlier assistant turns are merely context.
+
+### Q293. Two assistant turns of 30 and 70 tokens; final-only supervised count?
+
+**Scenario / numerical.** 70 excluding any policy-specific markers; all-turn supervision would have 100 before terminators.
+
+### Q294. Why do prior assistant errors become learned?
+
+**Debugging / analysis.** Datasets contain low-quality historical assistant labels; mask undesired turns or correct them.
+
+### Q295. How balance multi-turn versus single-turn examples?
+
+**Advanced design.** Match deployment dialogue lengths and evaluate context carryover, instruction changes and forgetting.
+
+## 05. train/serve prompt contract
+
+### Q296. What is train/serve prompt contract, and why does it matter?
+
+**Fundamental.** Serialized roles, special IDs and output grammar must match at both training and generation.
+
+### Q297. How does train/serve prompt contract work in practice?
+
+**Mechanism.** Version model, tokenizer, chat template, tool serialization, system defaults and EOS list together.
+
+### Q298. Training includes a system message but deployment omits it; what test?
+
+**Scenario / numerical.** Run paired evaluation with/without exact trained format; if regression, restore template or adapt with representative data.
+
+### Q299. Why does model emit user markers?
+
+**Debugging / analysis.** May learn wrong turn termination or template mismatch; inspect target tokens and stop criteria.
+
+### Q300. When design a new template?
+
+**Advanced design.** Only when task demands and enough adaptation/compatibility work justified; prefer existing checkpoint contract.
+
+## 06. prompt-completion boundary alignment
+
+### Q301. What is prompt-completion boundary alignment, and why does it matter?
+
+**Fundamental.** Tokenizer merges across whitespace/text boundaries can change IDs relative to separately encoded strings.
+
+### Q302. How does prompt-completion boundary alignment work in practice?
+
+**Mechanism.** Render full sequence and derive response span from template/offsets; ensure ambiguous cross-boundary token handling documented.
+
+### Q303. Prompt ends 'micro' and answer begins 'architecture'; what risk?
+
+**Scenario / numerical.** Combined tokenizer may merge; assigning labels using separately tokenized prompt length can shift boundary.
+
+### Q304. What causes first completion token excluded from loss?
+
+**Debugging / analysis.** Off-by-one mask or concatenation mismatch; inspect shifted logits/labels around boundary.
+
+### Q305. How ensure boundary correctness automatically?
+
+**Advanced design.** Use golden examples with multilingual text, whitespace, empty response and special markers; check decoded supervised content.
+
+## 07. EOS supervision and stopping
+
+### Q306. What is EOS supervision and stopping, and why does it matter?
+
+**Fundamental.** Correct termination is learned by training boundary token and respected by generation configuration.
+
+### Q307. How does EOS supervision and stopping work in practice?
+
+**Mechanism.** Select correct EOS/EOT tokens as targets and generation stop IDs; distinguish true terminators from pad positions.
+
+### Q308. PAD shares EOS ID; how mask padding safely?
+
+**Scenario / numerical.** Use attention_mask==0, not ID equality, so real termination labels remain.
+
+### Q309. Why never-ending outputs after SFT?
+
+**Debugging / analysis.** Inspect EOS presence, truncation, loss mask and generation_config; compare actual token stream.
+
+### Q310. When use multiple stopping tokens?
+
+**Advanced design.** If checkpoint recognizes several valid terminal roles; verify no premature stops in tool calls.
+
+## 08. loss-mask invariants
+
+### Q311. What is loss-mask invariants, and why does it matter?
+
+**Fundamental.** A mask defines which next-token targets contribute to objective, independent of attention permission.
+
+### Q312. How does loss-mask invariants work in practice?
+
+**Mechanism.** Labels valid vocabulary IDs or -100; align unshifted input labels and shift exactly once. Count valid targets.
+
+### Q313. All tokens are masked in one batch; what loss risk?
+
+**Scenario / numerical.** Mean over zero valid targets undefined; filter/reject before training and log rate.
+
+### Q314. What if -100 appears in input IDs?
+
+**Debugging / analysis.** Embedding lookup invalid; keep IDs valid and place ignore index only in labels.
+
+### Q315. How test a collator before training?
+
+**Advanced design.** Assert shapes, ID ranges, target count, pad exclusion and decoded labels against golden rendered responses.
+
+## 09. right padding during training
+
+### Q316. What is right padding during training, and why does it matter?
+
+**Fundamental.** Padding aligns variable batch shapes; attention/loss masks prevent artificial token contributions.
+
+### Q317. How does right padding during training work in practice?
+
+**Mechanism.** Right pad, mask artificial positions; use appropriate position IDs; dynamic padding reduces waste.
+
+### Q318. Lengths 512 and 2048 padded to 2048, utilization?
+
+**Scenario / numerical.** (512+2048)/(2*2048)=62.5%; dynamic bucketing/packing may improve.
+
+### Q319. Why does loss change when adding pad tokens?
+
+**Debugging / analysis.** Padding targets may not be ignored or positions/attention incorrect; compare batched and individual per-token logits/loss.
+
+### Q320. Why pad to a multiple?
+
+**Advanced design.** Kernel alignment can improve speed but wastes tokens; profile useful throughput with actual length distribution.
+
+## 10. supervised sequence packing
+
+### Q321. What is supervised sequence packing, and why does it matter?
+
+**Fundamental.** Combine examples in blocks to raise useful-token fraction and reduce expensive padded processing.
+
+### Q322. How does supervised sequence packing work in practice?
+
+**Mechanism.** Maintain example IDs, causal block mask, reset positions where required, ignore cross-example labels; use engine support.
+
+### Q323. Lengths 1000,1200,1800 fill a 4096 block; ideal utilization?
+
+**Scenario / numerical.** 4000/4096=97.66% ignoring separators; fit boundaries and mask accurately.
+
+### Q324. Why does packed loss appear suspiciously low?
+
+**Debugging / analysis.** Later examples may attend previous answers or cross-boundary target; compare isolation against unpacked examples.
+
+### Q325. When avoid packing?
+
+**Advanced design.** If backend cannot isolate samples or multimodal/tool boundaries unsupported; correctness before throughput.
+
+## 11. response-preserving truncation
+
+### Q326. What is response-preserving truncation, and why does it matter?
+
+**Fundamental.** Truncation should retain useful response and stop tokens rather than silently removing supervision.
+
+### Q327. How does response-preserving truncation work in practice?
+
+**Mechanism.** Measure full lengths; reserve completion budget; trim irrelevant prompt context only if semantics maintained, otherwise filter.
+
+### Q328. Prompt 5000 and answer 300, block4096; naive right truncate?
+
+**Scenario / numerical.** No answer remains, so no assistant-only labels; reject or truncate prompt intentionally.
+
+### Q329. Why are long reasoning examples ineffective?
+
+**Debugging / analysis.** Responses may be cut before solution/termination; track retained supervised fraction and examples by length.
+
+### Q330. How prioritize long contexts?
+
+**Advanced design.** Bucket by length, balance token budget and target task; avoid unconditional max length increase without memory need.
+
+## 12. data collator
+
+### Q331. What is data collator, and why does it matter?
+
+**Fundamental.** Transforms variable serialized samples into model-ready tensor batch, including padding, labels and masks.
+
+### Q332. How does data collator work in practice?
+
+**Mechanism.** Use tokenizer-specific padding, label ignore index, metadata for packing and optional position IDs.
+
+### Q333. Labels shape differs from input shape; what first check?
+
+**Scenario / numerical.** Collator's padding length and alignment; labels must match input for causal LM API.
+
+### Q334. Why does single-example inference work but batch training breaks?
+
+**Debugging / analysis.** Inconsistent types, ragged lengths, padding or device placement; inspect small collated batch.
+
+### Q335. What belongs in preprocessing vs collator?
+
+**Advanced design.** Deterministic tokenization/templates may be cached; dynamic padding/packing often collator-time; version both.
+
+## 13. teacher forcing exposure mismatch
+
+### Q336. What is teacher forcing exposure mismatch, and why does it matter?
+
+**Fundamental.** Training uses correct history while generation conditions on model outputs, accumulating mistakes.
+
+### Q337. How does teacher forcing exposure mismatch work in practice?
+
+**Mechanism.** Measure free-running generation and use corrective examples, on-policy KD or RL where feedback useful.
+
+### Q338. Model classifies first step correctly but long plans drift; why?
+
+**Scenario / numerical.** Teacher-forced loss sees gold prefixes; later generated prefixes shift distribution; evaluate full trajectories.
+
+### Q339. Why can one-token accuracy overstate task quality?
+
+**Debugging / analysis.** Multi-token dependencies amplify errors; verify end outcome and long sequence behavior.
+
+### Q340. When consider online learning after SFT?
+
+**Advanced design.** If observed policy failures not represented in demonstrations and reliable feedback available; account rollout cost.
+
+## 14. label smoothing
+
+### Q341. What is label smoothing, and why does it matter?
+
+**Fundamental.** Replace one-hot supervised distribution with slight mass on alternatives to regularize confidence.
+
+### Q342. How does label smoothing work in practice?
+
+**Mechanism.** For V classes, target=(1-eps)*onehot+eps/V under common convention; CE to softened target.
+
+### Q343. V=10, eps=.1: correct-class target?
+
+**Scenario / numerical.** .9+.01=.91; each other class .01 under uniform mixture convention.
+
+### Q344. Why might smoothing worsen exact generation?
+
+**Debugging / analysis.** It reduces target confidence and changes calibration; measure exact output, PPL and task quality.
+
+### Q345. Should SFT use smoothing by default?
+
+**Advanced design.** No. Useful sometimes for classification/overconfidence; generative objectives and masking need careful testing.
+
+## 15. supervised loss reduction
+
+### Q346. What is supervised loss reduction, and why does it matter?
+
+**Fundamental.** Choice of mean denominator changes gradient weighting across tokens, examples and ranks.
+
+### Q347. How does supervised loss reduction work in practice?
+
+**Mechanism.** Sum only valid target NLL; divide by desired global denominator. Maintain float precision and guard zero.
+
+### Q348. Two ranks supervise 100 and 300 tokens with losses 2 and1: global token mean?
+
+**Scenario / numerical.** (200+300)/400=1.25; naive rank average=1.5.
+
+### Q349. Why does training differ between one GPU and two?
+
+**Debugging / analysis.** Rank-wise means weight unequal counts; validate DDP reduction against concatenated global batch.
+
+### Q350. How compare packed and un-packed training fairly?
+
+**Advanced design.** Normalize same valid tokens and control sample order, masks and optimizer steps.
+
+## 16. curriculum by difficulty
+
+### Q351. What is curriculum by difficulty, and why does it matter?
+
+**Fundamental.** Training may start with simple reliable examples then introduce challenging tasks; helps stabilize behavior and coverage.
+
+### Q352. How does curriculum by difficulty work in practice?
+
+**Mechanism.** Define difficulty using measured baseline failure, length or verifier; schedule mixture while preserving diversity.
+
+### Q353. Model fails multi-hop SQL; how stage examples?
+
+**Scenario / numerical.** Start schema linking/simple selects, then joins/grouping and verified complex queries; evaluate all levels regularly.
+
+### Q354. Why does easy-first training hurt final diversity?
+
+**Debugging / analysis.** Too much easy data consumes budget or biases generator; adjust mix and replay hard/general cases.
+
+### Q355. Curriculum versus random shuffling?
+
+**Advanced design.** Curriculum may aid learning; randomized mixture robust and simpler. Compare equal total tokens and final task slices.
+
+## 17. mixed-domain SFT sampling
+
+### Q356. What is mixed-domain SFT sampling, and why does it matter?
+
+**Fundamental.** Data mixture controls distribution of learned behaviors and risk of forgetting.
+
+### Q357. How does mixed-domain SFT sampling work in practice?
+
+**Mechanism.** Set domain weights by target requirements, quality and baseline gaps; balance token counts, not only example counts.
+
+### Q358. Domain A avg 100 tokens, B avg 1000, equal example sampling: which dominates tokens?
+
+**Scenario / numerical.** B contributes ~91% targets (assuming equal counts); adjust sampling or weighting.
+
+### Q359. Why does one domain abruptly degrade?
+
+**Debugging / analysis.** Recent batches skew mixture or duplicates; inspect per-domain loss, token count, validation and time order.
+
+### Q360. How choose mixture?
+
+**Advanced design.** Run controlled mixture sweeps on validation with general/domain floors; preserve fixed test and record provenance.
+
+## 18. synthetic instruction SFT
+
+### Q361. What is synthetic instruction SFT, and why does it matter?
+
+**Fundamental.** Teacher-generated instructions and responses can scale data but introduce correlated errors and stylistic artifacts.
+
+### Q362. How does synthetic instruction SFT work in practice?
+
+**Mechanism.** Generate diverse prompts, validate outputs via rules/execution/expert reviews, dedup and split by source clusters.
+
+### Q363. Teacher solves 1000 tasks but only 700 pass executor; use which?
+
+**Scenario / numerical.** Use verified 700 as clean baseline, analyze rejects for corrections; executor false positives still need audit.
+
+### Q364. Why does student copy teacher boilerplate?
+
+**Debugging / analysis.** Synthetic data dominated by repeated style/templated answers; diversify prompts and filter redundant phrasing.
+
+### Q365. When mix human and synthetic?
+
+**Advanced design.** Human data anchors preferences/edge cases; synthetic expands coverage. Evaluate sources separately and privacy/license constraints.
+
+## 19. rejection-sampling fine-tuning
+
+### Q366. What is rejection-sampling fine-tuning, and why does it matter?
+
+**Fundamental.** Generate multiple candidates, retain high-quality verified responses and perform ordinary SFT.
+
+### Q367. How does rejection-sampling fine-tuning work in practice?
+
+**Mechanism.** Sample K per prompt and choose verified, diverse candidates; loss is CE not policy gradient.
+
+### Q368. With independent success probability .2 and K=5, chance at least one valid?
+
+**Scenario / numerical.** 1-(.8)^5=0.67232; real samples correlated so estimate empirically.
+
+### Q369. Why does selecting longest correct trace harm deployment?
+
+**Debugging / analysis.** Length bias increases cost/repetition; prefer concise verified answers or balanced traces.
+
+### Q370. When use rejection sampling instead of RL?
+
+**Advanced design.** When checker reliable and budget limited; simpler stable SFT but limited exploration of policy over time.
+
+## 20. negative demonstration handling
+
+### Q371. What is negative demonstration handling, and why does it matter?
+
+**Fundamental.** Incorrect responses should not become positive SFT labels unless explicitly encoded as critiques/corrections.
+
+### Q372. How does negative demonstration handling work in practice?
+
+**Mechanism.** Keep invalid samples for DPO, error analysis or supervised corrected outputs; label roles correctly.
+
+### Q373. You possess wrong code plus expert fix; format how?
+
+**Scenario / numerical.** Prompt may include wrong code/error, assistant target correct fix and verified explanation, not failed code as desired output.
+
+### Q374. Why does model repeat errors from dataset?
+
+**Debugging / analysis.** Wrong completions supervised or critique distinctions unclear. Audit labels and examples by error type.
+
+### Q375. When choose DPO instead of SFT on corrections?
+
+**Advanced design.** DPO can leverage explicit comparison pairs; SFT simpler if clean corrected answers suffice.
+
+## 21. overfitting in supervised tuning
+
+### Q376. What is overfitting in supervised tuning, and why does it matter?
+
+**Fundamental.** Model specializes to training examples and loses held-out/general capability, even when train loss falls.
+
+### Q377. How does overfitting in supervised tuning work in practice?
+
+**Mechanism.** Track train/validation NLL plus task metrics by steps, domains and lengths; early stop on predetermined criteria.
+
+### Q378. Training loss 0.4→.2, validation .6→.9; action?
+
+**Scenario / numerical.** Likely overfit; compare earlier checkpoint, reduce LR/epochs, dedup and regularize.
+
+### Q379. Why is low validation loss not enough?
+
+**Debugging / analysis.** Validation distribution may overlap or metric unrelated to generation; test independent tasks.
+
+### Q380. How choose checkpoint?
+
+**Advanced design.** Use validation task and regression gate, not min train loss; freeze final test for final comparison.
+
+## 22. SFT learning-rate selection
+
+### Q381. What is SFT learning-rate selection, and why does it matter?
+
+**Fundamental.** Learning rate controls adaptation magnitude; full FT often needs smaller steps than adapters, but rank/data matter.
+
+### Q382. How does SFT learning-rate selection work in practice?
+
+**Mechanism.** Sweep log-spaced rates at fixed token budget; monitor gradient norm, loss, general retention and task metrics.
+
+### Q383. Compare 1e-5, 5e-5 and 2e-4 for full FT; picking how?
+
+**Scenario / numerical.** Train short comparable runs and choose stable validation performance, not maximum training decrease.
+
+### Q384. Why does tiny LR give no improvement?
+
+**Debugging / analysis.** Updates may too small, scheduler low or parameters frozen; inspect actual parameter delta and trainable gradients.
+
+### Q385. What changes when going from full FT to LoRA?
+
+**Advanced design.** Trainable subspace and scale differ; retune LR, alpha, rank, targets and schedule.
+
+## 23. checkpoint and resume semantics
+
+### Q386. What is checkpoint and resume semantics, and why does it matter?
+
+**Fundamental.** A reproducible resume needs model, optimizer, scheduler, RNG, step, sampler and accumulation state as appropriate.
+
+### Q387. How does checkpoint and resume semantics work in practice?
+
+**Mechanism.** Save atomic checkpoint with metadata and exact tokenizer/data revision; verify next batch/step continuity.
+
+### Q388. What if resume only adapter weights?
+
+**Scenario / numerical.** Weights restore but optimizer moments/LR/sampler reset; not exact continuation; label as warm start.
+
+### Q389. Why did resumed run duplicate data?
+
+**Debugging / analysis.** Sampler position/epoch not restored; track global step, consumed examples and data shard state.
+
+### Q390. When save adapter-only vs full state?
+
+**Advanced design.** Adapter deployment compact; training resume needs optimizer and state. Keep both as warranted.
+
+## 24. validation generation protocol
+
+### Q391. What is validation generation protocol, and why does it matter?
+
+**Fundamental.** Evaluate output under same prompt and decoding settings as deployment to measure real task behavior.
+
+### Q392. How does validation generation protocol work in practice?
+
+**Mechanism.** Fixed template, max tokens, stop IDs, temperature and seeded sampling; run independent train-free scoring.
+
+### Q393. Why compare deterministic baseline against sampled candidate unfairly?
+
+**Scenario / numerical.** Decoding affects scores and variance; use matched policy or transparently compare both operating regimes.
+
+### Q394. Why do validation generations appear too long?
+
+**Debugging / analysis.** EOS/stop bug or max token mismatch; inspect token lengths and termination rate.
+
+### Q395. How choose eval frequency?
+
+**Advanced design.** Balance cost with meaningful checkpoint decisions; use cheap validation probes plus periodic full evaluation.
+
+## 25. SFT observability
+
+### Q396. What is SFT observability, and why does it matter?
+
+**Fundamental.** Training monitoring includes loss, LR, gradients, token counts, step time, memory, checkpoint and task scores.
+
+### Q397. How does SFT observability work in practice?
+
+**Mechanism.** Log trainable parameter count, actual LR, valid targets and per-domain metrics; add nonfinite/empty label guards.
+
+### Q398. Training loss flat but adapter gradients exactly zero; next?
+
+**Scenario / numerical.** Check requires_grad, target modules, detach/no_grad and optimizer groups before tuning LR.
+
+### Q399. Why GPU utilization low?
+
+**Debugging / analysis.** CPU tokenization/data loader or tiny microbatches; profile data wait, padding and kernels.
+
+### Q400. What artifact ensure experiment reproducibility?
+
+**Advanced design.** Record code commit, model/tokenizer, dataset hash, hyperparameters, hardware, seeds and evaluation version.
+
+## 26. SFT on tool calls
+
+### Q401. What is SFT on tool calls, and why does it matter?
+
+**Fundamental.** Train structured calls and final responses using supported tools/arguments, not arbitrary prose conventions.
+
+### Q402. How does SFT on tool calls work in practice?
+
+**Mechanism.** Validate JSON and argument schema, simulate tool observations and supervise appropriate assistant spans.
+
+### Q403. Model outputs right tool but wrong argument type; what data?
+
+**Scenario / numerical.** Include verified examples covering types, required fields and error recovery; schema-constrained decoding if supported.
+
+### Q404. Why does model hallucinate nonexistent tools?
+
+**Debugging / analysis.** Training schema differs serving or data invents tools; enforce authorized tool set and validate calls.
+
+### Q405. How evaluate tool-call SFT?
+
+**Advanced design.** Exact tool selection, schema validity, semantic arguments, successful execution, recovery and latency; avoid string match only.
+
+## 27. structured-output adaptation
+
+### Q406. What is structured-output adaptation, and why does it matter?
+
+**Fundamental.** Fine-tuning can teach consistent JSON/XML or schema output but should not replace runtime validation.
+
+### Q407. How does structured-output adaptation work in practice?
+
+**Mechanism.** Include diverse valid examples with optional/null fields; constrained decoding and parser enforce syntax where supported.
+
+### Q408. Output parses but wrong field value: what metric?
+
+**Scenario / numerical.** Field-level semantic correctness/exact validation; JSON validity is necessary but insufficient.
+
+### Q409. Why model adds prose around JSON?
+
+**Debugging / analysis.** Inconsistent target examples/template or unconstrained decoding; train exact format and enforce output grammar.
+
+### Q410. When prefer constrained decoding over SFT?
+
+**Advanced design.** Syntax guarantee with little data; SFT needed semantic behavior, content and task knowledge.
+
+## 28. multilingual instruction tuning
+
+### Q411. What is multilingual instruction tuning, and why does it matter?
+
+**Fundamental.** Adequate language coverage and tokenizer efficiency preserve instruction behavior across scripts.
+
+### Q412. How does multilingual instruction tuning work in practice?
+
+**Mechanism.** Balance language-specific token budget and quality; native review; evaluate each language and cross-language tasks.
+
+### Q413. Hindi examples tokenize 2× English per semantic passage; sampling equal examples effect?
+
+**Scenario / numerical.** Hindi contributes more tokens/computation, not necessarily proportionate semantic coverage; inspect both.
+
+### Q414. Why translation-only datasets sound unnatural?
+
+**Debugging / analysis.** Literal synthetic translations miss native idioms and cultural/task contexts; incorporate native verified data.
+
+### Q415. When share adapter across languages?
+
+**Advanced design.** Cross-lingual overlap can help; separate adapter if severe interference or special domain requirements.
+
+## 29. long-context supervised tuning
+
+### Q416. What is long-context supervised tuning, and why does it matter?
+
+**Fundamental.** Teach reliable use of evidence across longer windows; mere model context acceptance is not capability.
+
+### Q417. How does long-context supervised tuning work in practice?
+
+**Mechanism.** Use diverse evidence positions, distractors, multi-hop examples and compatible RoPE scaling; evaluate short/long regimes.
+
+### Q418. Accuracy at beginning90%, middle40%, end88%; diagnosis?
+
+**Scenario / numerical.** Lost-in-middle positional sensitivity; add position-varied tasks, retrieval or context adaptation and re-evaluate.
+
+### Q419. Why OOM after raising max context?
+
+**Debugging / analysis.** Attention/activation and batch token memory increase; profile actual lengths, checkpoint, smaller microbatch.
+
+### Q420. How distinguish retrieval vs reasoning failures?
+
+**Advanced design.** Supply oracle evidence at varied positions and compare; isolate evidence retrieval from synthesis.
+
+## 30. preference-ready SFT baseline
+
+### Q421. What is preference-ready SFT baseline, and why does it matter?
+
+**Fundamental.** An instruction-trained model becomes useful reference/candidate generator for preference training.
+
+### Q422. How does preference-ready SFT baseline work in practice?
+
+**Mechanism.** Freeze a well-evaluated checkpoint, maintain tokenizer/template, generate varied candidates and annotate comparisons.
+
+### Q423. DPO reference selected from unfinished SFT: risk?
+
+**Scenario / numerical.** Weak reference may anchor poor behavior; evaluate and choose strong baseline, document revision.
+
+### Q424. Why chosen/rejected samples both low quality?
+
+**Debugging / analysis.** SFT baseline or generation policy weak; improve demos/temperature/diversity and pair filtering.
+
+### Q425. When skip custom SFT?
+
+**Advanced design.** If existing instruction checkpoint already passes essential task behavior and license; run baseline and justify.
+
+## Deep-dive laboratory: SFT supervision and exact token weighting
+
+For a serialized conversation x₁…x_T, predict x_(t+1) using positions ≤t. With assistant-only binary mask m_(t+1), the loss is
+
+$$L_{SFT}=-\frac{\sum_{t=1}^{T-1}m_{t+1}\log p_\theta(x_{t+1}\mid x_{\le t})}{\sum_{t=1}^{T-1}m_{t+1}}.$$
+
+If the denominator is zero, reject or skip that training batch consistently across ranks. EOS may be included in supervised targets when learning to stop; padding and user tokens are excluded for completion-only training.
+
+```mermaid
+flowchart LR
+ A[Messages] --> B[Exact chat template]
+ B --> C[Token IDs and role mask]
+ C --> D[Shift labels by one]
+ D --> E[Masked cross entropy]
+ E --> F[Update trainable weights]
+ F --> G[Free-generation evaluation]
+```
+
+**Worked example.** Prompt ids [10,11] and answer ids [20,21,2] yield labels [-100,-100,20,21,2] before the model's usual causal shift. Positions 1,2,3 predict answer 20,21,2; an assistant marker should be included or excluded consistently with the template. If two microbatches have 2 and 6 supervised labels with average NLL 2 and 1, the global NLL is (2×2+6×1)/8=1.25, not 1.5.
+
+```python
+ids = [10, 11, 20, 21, 2]
+assistant = [False, False, True, True, True]
+labels = [t if keep else -100 for t,keep in zip(ids,assistant)]
+pairs = [(ids[:i], labels[i]) for i in range(1,len(ids)) if labels[i]!=-100]
+assert [y for _,y in pairs] == [20,21,2]
+assert (2*2+6*1)/(2+6) == 1.25
+```
+
+For a PyTorch causal LM that shifts labels internally, pass the unshifted aligned labels and attention mask. Do not shift a second time. In the debugging interview, show one decoded training sample, the token-by-token labels, and the actual number of supervised tokens. A successful “overfit one example” test establishes that the data/gradient path works; it does not establish generalization.
+
+### Implementation sketch: exact causal cross-entropy (PyTorch)
+
+This version is for logits already produced by a causal LM; do not also ask a model wrapper to compute its internally shifted loss. It returns the numerator and denominator so a distributed trainer can normalize over the whole effective batch.
+
+```python
+import torch
+import torch.nn.functional as F
+def causal_loss_sum(logits, labels):
+    # logits: [batch, seq, vocab], labels: [batch, seq]
+    pred = logits[:, :-1, :].float().contiguous()
+    target = labels[:, 1:].contiguous()
+    valid = target.ne(-100)
+    numerator = F.cross_entropy(
+        pred.reshape(-1, pred.size(-1)), target.reshape(-1),
+        ignore_index=-100, reduction="sum")
+    return numerator, valid.sum()
+```
+
+For DDP with averaged gradients across P ranks, each rank can backpropagate P times its local summed loss divided by the global label count for the entire effective update (account for any automatic accumulation scaling). All ranks must execute compatible backward/collective paths, even if a local batch has no valid labels. Test with uneven masks against a concatenated reference.
+
