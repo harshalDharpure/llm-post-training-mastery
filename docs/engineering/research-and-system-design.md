@@ -14,7 +14,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 Choose a representative use case and establish an independent benchmark, operational constraints and release gates. Compare an incumbent or base model with a retrieval baseline; inspect failures before choosing SFT, preference optimization or RL. Track dataset lineage, model revision, hyperparameters, evaluation settings and compute. Change one hypothesis at a time where feasible, and compare target gains against general and safety regressions.
 
-### Q1878. You join HCLTech and have no existing post-training infrastructure. What are your first deliverables?
+### Q1878. You join a team with no post-training infrastructure. What are your first deliverables?
 
 **Scenario / numerical.** Establish a reproducible baseline, evaluation harness, versioned datasets, training recipe, resource budget and a short prioritized experiment backlog.
 
@@ -442,7 +442,7 @@ For an enterprise assistant, the first deliverable could be a de-identified held
 
 **Debugging / analysis.** Thermal throttling, compilation and cache warming change steady performance; report both cold and sustained modes.
 
-### Q1975. How would you pitch Intel NPU experience to this interview?
+### Q1975. How would you explain the relevance of NPU engineering experience in a post-training interview?
 
 **Advanced design.** Explain transferable profiling, numerical validation, memory bandwidth and kernel support skills, and relate them to post-training deployment without claiming unperformed experiments.
 
@@ -534,13 +534,13 @@ For an enterprise assistant, the first deliverable could be a de-identified held
 
 **Advanced design.** Document objective derivation, implementation, data provenance, ablations, uncertainty, compute, limitations and artifacts for replication.
 
-## 25. Final HCLTech interview architecture case
+## 25. End-to-end architecture case
 
-### Q1996. What is Final HCLTech interview architecture case, and why does it matter?
+### Q1996. What constraints should you clarify in an end-to-end architecture case?
 
 **Fundamental.** An end-to-end answer connects baseline selection, data, SFT, preference/RL, distillation, evaluation, inference optimization and operational safeguards.
 
-### Q1997. How does Final HCLTech interview architecture case work in practice?
+### Q1997. How would you build and test a candidate architecture?
 
 **Mechanism.** Treat each stage as optional based on evidence; design metrics and deployment constraints first, then train and validate progressively.
 
@@ -554,11 +554,11 @@ For an enterprise assistant, the first deliverable could be a de-identified held
 
 ### Q2000. How would you summarize your value to a new research team?
 
-**Advanced design.** Connect Intel NPU and backend engineering experience to numerical correctness, reproducible training, debugging, benchmarking and cost-aware serving; propose measurable hypotheses rather than unsupported performance claims.
+Connect relevant accelerator and backend engineering experience to numerical correctness, reproducible training, debugging, benchmarking, and serving cost. Describe a measurable hypothesis and the evidence you would collect.
 
 ## Capstone: design a zero-to-one post-training program
 
-**Interview brief.** Build an enterprise domain assistant constrained to 24 GB device memory, with a strong factual accuracy requirement. These are hypothetical constraints, not an actual HCLTech mandate.
+**Interview brief.** Build a domain assistant that fits in 24 GB of device memory and meets a factual accuracy requirement. Ask the interviewer to define the threshold and the expected traffic.
 
 1. Specify target tasks, permitted data, quality floors, latency SLOs and failure categories before choosing the base model.
 2. Benchmark licensed candidate weights with exact tokenizers and prompts; define baseline resource and quality profiles.
@@ -597,5 +597,5 @@ assert (candidate["accuracy"]>=gates["accuracy"]
         and candidate["ttft_p95_ms"]<=gates["ttft_p95_ms"])
 ```
 
-**How to answer like a research engineer:** clarify constraints; give the objective and equations; describe data, implementation and likely failure modes; propose a decisive experiment; quantify memory, latency and quality; discuss uncertainty, safety and rollback. Connect your concrete Intel NPU/backend work to the relevant measurement or debugging discipline, while clearly distinguishing conceptual familiarity from what you have actually implemented.
+Clarify constraints, state the objective, and describe the data and likely failure modes. Propose an experiment that measures memory, latency, and quality, then discuss uncertainty and rollback. Connect your own experience to a specific measurement or debugging decision, and distinguish proposed work from experiments you have run.
 

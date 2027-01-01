@@ -1,10 +1,10 @@
 # LLM Post-Training Mastery
 
-**2,000 interview questions · Transformer internals · Fine-tuning · RLHF · Preference optimization · Distillation · Evaluation · Efficient inference**
+An open-source study and engineering guide for training, evaluating, and serving language models. It combines 2,000 numbered interview questions with worked examples, diagrams, and engineering playbooks.
 
-A structured, engineering-first study resource for anyone preparing for LLM research, AI engineering, NLP, model alignment, inference optimization, or machine learning systems interviews. Learn to explain the mathematics, implement the core ideas, diagnose failures, and defend technical decisions in production.
+[Start here](docs/start-here.md) · [Engineering playbooks](docs/engineering/README.md) · [Question bank](docs/interview/question-bank.md) · [How to contribute](CONTRIBUTING.md) · [MIT License](LICENSE)
 
-[Start learning](#start-here) · [Question bank](#complete-question-bank) · [Course guides](#course-guides) · [Study roadmap](#study-roadmap) · [Research papers](#research-papers)
+**Try the paired evaluation lab.** Run a small Python example that compares two systems on the same questions and explains why questions from one source should stay together when estimating uncertainty. [Run the lab](docs/engineering/reproducible-experiments.md#run-the-local-lab)
 
 ---
 
@@ -15,21 +15,19 @@ A structured, engineering-first study resource for anyone preparing for LLM rese
 | Numbered interview questions with answers | **2,000** |
 | Question modules | **20** |
 | Independent certification study guides | **4** |
-| Newly authored five-angle topic groups | **360** |
-| Mermaid diagrams in the study pack | **42** |
-| Executed standalone Python labs | **16** |
-| PyTorch implementation sketches | **5** (syntax-checked only) |
+| Engineering playbooks | RAG, tool calling, experiments, serving, human feedback |
+| Runnable examples | Standalone Python examples and chapter labs |
 
-The resource starts with language modeling and Transformers, progresses through training objectives and alignment algorithms, and finishes with model deployment, benchmarking, and research engineering. It is designed for understanding rather than memorization. Answers are compact enough for interview revision; worked calculations and laboratory sections build deeper understanding.
+The question bank starts with language modeling and Transformers, then covers training, alignment, evaluation, and deployment. Answer depth varies by chapter. The worked examples and labs help you practice explaining, calculating, and debugging the concepts.
 
 ## Start here
 
-- [Detailed one-day interview deep dive](28_Interview_Deep_Dive.md) — worked explanations, calculations, diagnostics and mock questions across the four course themes and recruiter requirements.
-- [Master index — all 2,000 questions](00_HCLTech_2000_Question_Bank_Index.md)
-- [Learning orientation and course overview](00_START_HERE_HCLTech_LLM_Masterclass.md)
-- [Formula sheet and one-day revision plan](10_One_Day_Revision_Formula_Sheet_and_Practice.md)
-- [Distillation, evaluation and research engineering supplement](09_Recruiter_Knowledge_Distillation_Evaluation_and_Research.md)
-- [Question bank verification report](27_Question_Bank_Validation.md)
+- [Detailed one-day interview deep dive](docs/interview/interview-deep-dive.md) — worked explanations, calculations, diagnostics and mock questions.
+- [Master index — all 2,000 questions](docs/interview/question-bank.md)
+- [Learning orientation and course overview](docs/start-here.md)
+- [Formula sheet and one-day revision plan](docs/interview/formula-sheet-and-practice.md)
+- [Distillation, evaluation and research engineering supplement](docs/interview/distillation-evaluation-and-research.md)
+- [Question bank verification report](docs/project/validation-history.md)
 
 **New to LLMs?** Begin with questions 1–275, then learn supervised fine-tuning, PEFT, and the foundations of reinforcement learning.
 
@@ -68,26 +66,26 @@ Every range is inclusive. The first four modules contain the foundational 200 qu
 
 | Range | Questions | Chapter | Core subjects |
 |---|---:|---|---|
-| 001–050 | 50 | [LLM fundamentals](01_Questions_001-050_LLM_Fundamentals.md) | Language modeling, attention, generation |
-| 051–100 | 50 | [Advanced Transformer internals](02_Questions_051-100_Advanced_Transformer.md) | RoPE, ALiBi, KV cache, FlashAttention, MoE |
-| 101–150 | 50 | [Tokenization and embeddings](03_Questions_101-150_Tokenization_and_Embeddings.md) | BPE, WordPiece, Unigram, padding, chat templates |
-| 151–200 | 50 | [Embeddings and training mathematics](04_Questions_151-200_Embeddings_and_Training_Math.md) | Contrastive learning, InfoNCE, gradients, KL, Adam |
-| 201–275 | 75 | [Training math and optimization](11_Training_Math_Optimization.md) | Stability, schedulers, clipping, optimization |
-| 276–425 | 150 | [Supervised fine-tuning](12_Supervised_Fine_Tuning.md) | Assistant masking, loss, packing, generalization |
-| 426–525 | 100 | [Training and synthetic data](13_Data_and_Synthetic_Data.md) | Curation, deduplication, leakage, verification |
-| 526–675 | 150 | [LoRA, QLoRA and PEFT](14_LoRA_QLoRA_PEFT.md) | Low-rank adaptation, memory and debugging |
-| 676–750 | 75 | [RL fundamentals](15_RL_Fundamentals.md) | MDPs, returns, advantages, policy gradients |
-| 751–875 | 125 | [RLHF and reward modeling](16_RLHF_Reward_Modeling.md) | Preference labels, reward objectives, KL, reward hacking |
-| 876–975 | 100 | [PPO and actor-critic](17_PPO_Policy_Gradients.md) | Clipped objective, GAE, rollout policy, critic |
-| 976–1100 | 125 | [DPO and preference optimization](18_DPO_Preference_Optimization.md) | Direct preference loss, reference policy, variants |
-| 1101–1200 | 100 | [GRPO, RLVR and reasoning](19_GRPO_RLVR_Reasoning.md) | Group-relative advantages, verifiers, exploration |
-| 1201–1350 | 150 | [Knowledge distillation](20_Knowledge_Distillation.md) | Soft targets, temperature, teacher–student learning |
-| 1351–1500 | 150 | [Evaluation, benchmarks and safety](21_Evaluation_Benchmarks_Safety.md) | Metrics, statistical comparisons, judge bias, gates |
-| 1501–1625 | 125 | [vLLM inference](22_vLLM_Inference.md) | Paged KV, batching, scheduling, speculative decoding |
-| 1626–1700 | 75 | [Quantization and compression](23_Quantization_Compression.md) | INT4/INT8, NF4, FP8, GPTQ, AWQ, sparsity |
-| 1701–1800 | 100 | [Distributed training and GPU optimization](24_Distributed_Training_GPU.md) | DDP, FSDP, ZeRO, TP, PP, profiling |
-| 1801–1875 | 75 | [Accuracy and memory tuning](25_Accuracy_Memory_Tuning.md) | Hallucination, grounding, SQL, retrieval, abstention |
-| 1876–2000 | 125 | [Research and system design](26_Research_System_Design.md) | Architecture, ablations, debugging, release decisions |
+| 001–050 | 50 | [LLM fundamentals](docs/foundations/llm-fundamentals.md) | Language modeling, attention, generation |
+| 051–100 | 50 | [Advanced Transformer internals](docs/foundations/transformer-internals.md) | RoPE, ALiBi, KV cache, FlashAttention, MoE |
+| 101–150 | 50 | [Tokenization and embeddings](docs/foundations/tokenization-and-embeddings.md) | BPE, WordPiece, Unigram, padding, chat templates |
+| 151–200 | 50 | [Embeddings and training mathematics](docs/foundations/embeddings-and-training-math.md) | Contrastive learning, InfoNCE, gradients, KL, Adam |
+| 201–275 | 75 | [Training math and optimization](docs/training/optimization-and-training-math.md) | Stability, schedulers, clipping, optimization |
+| 276–425 | 150 | [Supervised fine-tuning](docs/training/supervised-fine-tuning.md) | Assistant masking, loss, packing, generalization |
+| 426–525 | 100 | [Training and synthetic data](docs/training/training-and-synthetic-data.md) | Curation, deduplication, leakage, verification |
+| 526–675 | 150 | [LoRA, QLoRA and PEFT](docs/training/parameter-efficient-fine-tuning.md) | Low-rank adaptation, memory and debugging |
+| 676–750 | 75 | [RL fundamentals](docs/alignment/reinforcement-learning-fundamentals.md) | MDPs, returns, advantages, policy gradients |
+| 751–875 | 125 | [RLHF and reward modeling](docs/alignment/reward-modeling-and-rlhf.md) | Preference labels, reward objectives, KL, reward hacking |
+| 876–975 | 100 | [PPO and actor-critic](docs/alignment/ppo-and-policy-gradients.md) | Clipped objective, GAE, rollout policy, critic |
+| 976–1100 | 125 | [DPO and preference optimization](docs/alignment/direct-preference-optimization.md) | Direct preference loss, reference policy, variants |
+| 1101–1200 | 100 | [GRPO, RLVR and reasoning](docs/alignment/grpo-and-verifiable-rewards.md) | Group-relative advantages, verifiers, exploration |
+| 1201–1350 | 150 | [Knowledge distillation](docs/training/knowledge-distillation.md) | Soft targets, temperature, teacher–student learning |
+| 1351–1500 | 150 | [Evaluation, benchmarks and safety](docs/evaluation/evaluation-benchmarks-and-safety.md) | Metrics, statistical comparisons, judge bias, gates |
+| 1501–1625 | 125 | [vLLM inference](docs/serving/vllm-inference.md) | Paged KV, batching, scheduling, speculative decoding |
+| 1626–1700 | 75 | [Quantization and compression](docs/serving/quantization-and-compression.md) | INT4/INT8, NF4, FP8, GPTQ, AWQ, sparsity |
+| 1701–1800 | 100 | [Distributed training and GPU optimization](docs/training/distributed-training.md) | DDP, FSDP, ZeRO, TP, PP, profiling |
+| 1801–1875 | 75 | [Accuracy and memory tuning](docs/evaluation/accuracy-and-memory-tuning.md) | Hallucination, grounding, SQL, retrieval, abstention |
+| 1876–2000 | 125 | [Research and system design](docs/engineering/research-and-system-design.md) | Architecture, ablations, debugging, release decisions |
 | **Total** | **2,000** | | |
 
 ## Course guides
@@ -96,10 +94,10 @@ Independent study notes supplementing the question bank. These guides are not of
 
 | Study guide | Key areas |
 |---|---|
-| [Improving Accuracy of LLM Applications — Lamini / Meta](05_Course_Improving_Accuracy_Lamini_Meta.md) | Accuracy, memory tuning, hallucinations, reflection and structured tasks |
-| [Fast & Efficient LLM Inference with vLLM — Red Hat](06_Course_Fast_Efficient_vLLM_RedHat.md) | KV memory, batching, inference throughput and latency |
-| [Post-training of LLMs — Nexusflow / University of Washington](07_Course_Post_Training_Nexusflow_UW.md) | SFT, preference optimization and online RL |
-| [Fine-tuning & RL for LLMs — AMD](08_Course_Fine_Tuning_RL_AMD.md) | Fine-tuning, alignment, reward modeling, evaluation and deployment |
+| [Improving Accuracy of LLM Applications — Lamini / Meta](docs/courses/improving-llm-accuracy.md) | Accuracy, memory tuning, hallucinations, reflection and structured tasks |
+| [Fast & Efficient LLM Inference with vLLM — Red Hat](docs/courses/efficient-llm-inference.md) | KV memory, batching, inference throughput and latency |
+| [Post-training of LLMs — Nexusflow / University of Washington](docs/courses/llm-post-training.md) | SFT, preference optimization and online RL |
+| [Fine-tuning & RL for LLMs — AMD](docs/courses/fine-tuning-and-reinforcement-learning.md) | Fine-tuning, alignment, reward modeling, evaluation and deployment |
 
 ## Essential equations to know
 
@@ -179,14 +177,14 @@ Approximately eight hours of focused revision, excluding breaks. Spend less time
 
 | Time | Topic | Action |
 |---|---|---|
-| 60 min | Transformers, tokenization, training math | Review 01–04 and 11; derive attention and CE |
-| 60 min | SFT and training data | Review 12–13; inspect causal masks |
-| 45 min | LoRA / QLoRA | Review 14; calculate parameters and memory |
-| 90 min | RLHF, reward modeling, PPO | Review 15–17; derive returns and clipped loss |
-| 60 min | DPO, GRPO and RLVR | Review 18–19; explain preference and group advantages |
-| 60 min | Distillation and evaluation | Review 20–21; explain KL and evaluation gates |
-| 45 min | vLLM and compression | Review 22–24; calculate KV capacity |
-| 60 min | Accuracy and system design | Review 25–26; answer mock scenarios |
+| 60 min | Transformers, tokenization, training math | Derive causal attention and cross-entropy using the [foundations chapters](docs/foundations) |
+| 60 min | SFT and training data | Inspect the loss mask in the [SFT lab](docs/training/supervised-fine-tuning.md) |
+| 45 min | LoRA / QLoRA | Calculate parameters and memory with the [PEFT chapter](docs/training/parameter-efficient-fine-tuning.md) |
+| 90 min | RLHF, reward modeling, PPO | Derive returns and clipped loss using the [alignment chapters](docs/alignment) |
+| 60 min | DPO, GRPO and RLVR | Explain [preference optimization](docs/alignment/direct-preference-optimization.md) and [group advantages](docs/alignment/grpo-and-verifiable-rewards.md) |
+| 60 min | Distillation and evaluation | Explain KL and design [evaluation gates](docs/engineering/reproducible-experiments.md) |
+| 45 min | vLLM and compression | Calculate KV capacity with the [serving chapters](docs/serving) |
+| 60 min | Accuracy and system design | Answer the [system design scenarios](docs/engineering/research-and-system-design.md) |
 
 ### Four-week mastery plan
 
@@ -207,26 +205,26 @@ For each concept, practise five angles:
 
 ## Practical laboratories
 
-The question modules numbered 11–26 contain standalone Python examples with assertions. The following are suggested exercises to implement or extend those examples; they are not a separate tested production codebase.
+The chapters below contain standalone Python exercises with assertions. Use them to check how the math behaves on small examples.
 
 | Exercise | Study chapter |
 |---|---|
-| Stable log-softmax and gradient clipping | 11 |
-| Causal LM loss with completion masks and variable token counts | 12 |
-| Training/evaluation leakage detection | 13 |
-| LoRA parameter count and merged vs. unmerged parity | 14 |
-| Discounted returns and policy gradients | 15 |
-| Bradley–Terry preference likelihood | 16 |
-| PPO clipping for positive and negative advantages | 17 |
-| DPO loss and chosen/rejected sign checks | 18 |
-| Group-relative advantage normalization | 19 |
-| Temperature-scaled knowledge distillation | 20 |
-| Paired bootstrap and model comparison | 21 |
-| KV cache capacity and block allocation calculations | 22 |
-| Symmetric quantization and effective bit width | 23 |
-| DDP token weighting and memory accounting | 24 |
-| Oracle-context RAG and selective accuracy | 25 |
-| Research capstone and deployment release gates | 26 |
+| Stable log-softmax and gradient clipping | [Training math](docs/training/optimization-and-training-math.md) |
+| Causal LM loss with completion masks and variable token counts | [SFT](docs/training/supervised-fine-tuning.md) |
+| Training/evaluation leakage detection | [Training data](docs/training/training-and-synthetic-data.md) |
+| LoRA parameter count and merged vs. unmerged parity | [PEFT](docs/training/parameter-efficient-fine-tuning.md) |
+| Discounted returns and policy gradients | [RL fundamentals](docs/alignment/reinforcement-learning-fundamentals.md) |
+| Bradley–Terry preference likelihood | [Reward modeling](docs/alignment/reward-modeling-and-rlhf.md) |
+| PPO clipping for positive and negative advantages | [PPO](docs/alignment/ppo-and-policy-gradients.md) |
+| DPO loss and chosen/rejected sign checks | [DPO](docs/alignment/direct-preference-optimization.md) |
+| Group-relative advantage normalization | [GRPO](docs/alignment/grpo-and-verifiable-rewards.md) |
+| Temperature-scaled knowledge distillation | [Distillation](docs/training/knowledge-distillation.md) |
+| Paired bootstrap and model comparison | [Evaluation](docs/evaluation/evaluation-benchmarks-and-safety.md) |
+| KV cache capacity and block allocation calculations | [vLLM](docs/serving/vllm-inference.md) |
+| Symmetric quantization and effective bit width | [Quantization](docs/serving/quantization-and-compression.md) |
+| DDP token weighting and memory accounting | [Distributed training](docs/training/distributed-training.md) |
+| Oracle-context RAG and selective accuracy | [Accuracy](docs/evaluation/accuracy-and-memory-tuning.md) |
+| Research capstone and deployment release gates | [System design](docs/engineering/research-and-system-design.md) |
 
 **Run the examples:** copy an individual standard-library Python code block into a local file such as `lab.py` and execute:
 
@@ -269,28 +267,16 @@ Read primary papers for objective definitions, assumptions, ablations and limita
 
 ## Repository organization
 
-Place all Markdown files from the study pack at the same level as this README so that relative chapter links work.
-
-```text
-llm-post-training-mastery/
-├── README.md
-├── 00_HCLTech_2000_Question_Bank_Index.md
-├── 00_START_HERE_HCLTech_LLM_Masterclass.md
-├── 01_Questions_001-050_LLM_Fundamentals.md
-├── 02_Questions_051-100_Advanced_Transformer.md
-├── 03_Questions_101-150_Tokenization_and_Embeddings.md
-├── 04_Questions_151-200_Embeddings_and_Training_Math.md
-├── 05_Course_Improving_Accuracy_Lamini_Meta.md
-├── 06_Course_Fast_Efficient_vLLM_RedHat.md
-├── 07_Course_Post_Training_Nexusflow_UW.md
-├── 08_Course_Fine_Tuning_RL_AMD.md
-├── 09_Recruiter_Knowledge_Distillation_Evaluation_and_Research.md
-├── 10_One_Day_Revision_Formula_Sheet_and_Practice.md
-├── 11_Training_Math_Optimization.md
-├── ...
-├── 26_Research_System_Design.md
-└── 27_Question_Bank_Validation.md
-```
+| Path | Material |
+|---|---|
+| [Foundations](docs/foundations) | Transformers, tokenization, embeddings, and training math |
+| [Training](docs/training) | SFT, PEFT, data, distillation, and distributed optimization |
+| [Alignment](docs/alignment) | RL fundamentals, reward modeling, PPO, DPO, and GRPO |
+| [Evaluation](docs/evaluation) | Benchmarks, safety, accuracy, and memory tuning |
+| [Serving](docs/serving) | vLLM, quantization, and inference performance |
+| [Engineering](docs/engineering) | Production playbooks and research system design |
+| [Courses](docs/courses) and [Interview](docs/interview) | Independent learning guides, formula sheet, and the question index |
+| [Examples](examples) | Runnable exercises |
 
 ## Quality and limitations
 
@@ -301,26 +287,12 @@ llm-post-training-mastery/
 - All illustrative calculations and engineering scenarios should be validated against the actual model, framework, data and hardware before production use.
 - This is an independent educational resource, not proprietary interview material, official certification content, or an employment guarantee. Company and course names identify study context only.
 
-For validation details, see the [verification report](27_Question_Bank_Validation.md).
+For validation details, see the [verification report](docs/project/validation-history.md).
 
 ## Contributing
 
-Contributions that improve technical correctness, derivations, examples, tests, accessibility and research references are welcome if the repository owner enables contributions.
-
-For a proposed correction or addition:
-
-1. Reference a chapter and question number.
-2. Explain the issue and the corrected reasoning.
-3. Include a minimal reproducible example, numerical check, or primary reference when appropriate.
-4. Keep question numbers stable, avoid duplicated content, and preserve readable Markdown.
-5. Clearly label untested code and illustrative benchmark figures.
-
-Do not submit confidential employer material, private course transcripts, leaked interview questions, API keys, datasets without permission, or fabricated benchmark results.
+Start with a correction, a clearer explanation, a checked numerical example, or a new topic proposal. Fork the repository and open a pull request, or use an issue if the change needs discussion. [Contribution guide](CONTRIBUTING.md) · [Open an issue](https://github.com/harshalDharpure/llm-post-training-mastery/issues/new/choose)
 
 ## License
 
-No license is included by default. The repository owner should choose and add an appropriate license before granting reuse or redistribution rights, after checking the rights and permissions for all included materials.
-
----
-
-If this resource helps you understand LLM engineering, consider starring the repository, sharing a useful chapter with a colleague, or contributing a technically accurate correction.
+The repository's original notes and example code are available under the MIT License. Linked external resources have their own terms. [MIT License](LICENSE)

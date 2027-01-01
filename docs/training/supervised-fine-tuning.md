@@ -1,6 +1,6 @@
 # Supervised fine-tuning — Q276–425
 
-For more masking examples, loss calculations and debugging guidance, see the [SFT deep dive](28_Interview_Deep_Dive.md#1-foundations-and-sft).
+For more masking examples, loss calculations and debugging guidance, see the [SFT deep dive](../interview/interview-deep-dive.md#1-foundations-and-sft).
 
 Five complementary angles per topic: fundamentals, mechanism, application, diagnosis and design judgment. Formulas use natural logs unless stated. Cases and numbers are illustrative, not measured performance. Code labs at the end are instructional.
 

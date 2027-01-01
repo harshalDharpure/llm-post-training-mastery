@@ -1,7 +1,7 @@
 # Course 4 — Fine-tuning & RL for LLMs: Intro to Post-training (AMD)
 ## Interview master notes: reinforcement learning, research, training systems and release
 
-The public course emphasizes SFT and RLHF, evaluation-driven improvement, model promotion and production cost. This companion extends the curriculum with math and systems concepts needed for the HCLTech research-engineering role. Read Course 3 for SFT, PEFT and DPO derivation.
+The public course emphasizes SFT and RLHF, evaluation-driven improvement, model promotion and production cost. This companion adds math and systems concepts for model training and release. [SFT, PEFT and DPO companion guide](llm-post-training.md)
 
 ## 1. Reinforcement learning foundations
 A causal LM policy $\pi_\theta(a\mid s)$ defines a distribution over next tokens. The state $s_t$ contains the prompt and generated prefix, and the action $a_t$ appends a token. The return is $G_t=\sum_{k\ge0}\gamma^k r_{t+k}$. Under policy $\pi$, $V^\pi(s)=\mathbb E_\pi[G_t\mid s_t=s]$ and $Q^\pi(s,a)=\mathbb E_\pi[G_t\mid s_t=s,a_t=a]$. The advantage $A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s)$ compares the action with the baseline for that state.
@@ -175,7 +175,7 @@ Precision: BF16 greater exponent range than FP16; FP32 sensitive reductions and 
 7. Distill or quantize candidate and re-evaluate before serving.
 8. Canary deployment, monitor quality/latency/failures, rollback and feedback.
 
-**Ablation:** remove one component (e.g. verified reward vs format-only reward) with comparable budgets. Baseline and ablation must use same evaluation. Multiple seeds and uncertainty support claims. Do not tune repeatedly on final test. See dedicated recruiter file for metrics.
+For an ablation, change one component, such as using a format-only reward in place of verified correctness. Keep the baseline and ablation on the same evaluation set and compare under similar compute budgets. Use validation for tuning and reserve the final test. [Reproducible experiments](../engineering/reproducible-experiments.md)
 
 ## 8. Oral interview Q&A
 **Policy vs model?** Policy is conditional probability distribution induced by LM parameters and generation definition.

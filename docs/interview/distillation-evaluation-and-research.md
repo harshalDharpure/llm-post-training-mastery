@@ -1,6 +1,6 @@
-# Recruiter-specific masterclass — Knowledge distillation, evaluation and production research
+# Knowledge distillation, evaluation and production research
 
-The recruiter explicitly mentioned depth in SFT, RLHF/DPO, distillation and model evaluation, plus ownership of the research direction. The first three course guides cover SFT/PEFT and alignment; this file prioritizes additional knowledge distillation, rigorous evaluation, systems design and expert interview scenarios.
+Practice knowledge distillation, rigorous evaluation, and system design, then use the interview scenarios to explain how you would own a post-training experiment and make a release decision.
 
 ## Part A — Knowledge distillation
 
@@ -227,7 +227,7 @@ Separate rollouts, reward/verifier workers and learner, with versioned weights a
 ### C7. Design a release policy.
 Specify independent mandatory metrics and confidence/uncertainty, critical failure tests, latency/cost budgets, compatibility/security review. Compare candidate to incumbent. Canary limited traffic, monitor real quality with consent and privacy, drift and operational SLOs, rollback automatically on severe degradation.
 
-### C8. Discuss your Intel AI software background honestly.
+### C8. Connect accelerator engineering experience to model post-training.
 A useful answer is: explain hardware-aware inference, profiling, memory bandwidth, accelerator/runtime constraints and production debugging you actually worked on. Connect these to post-training rollout efficiency and model deployment. Describe any SFT/RL/KD experiment only if you performed it; distinguish conceptual expertise from hands-on results.
 
 ### C9. Explain a teacher–student loss numerically.

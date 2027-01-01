@@ -1,6 +1,6 @@
 # LoRA, QLoRA and PEFT — Q526–675
 
-For further adapter parameter and memory calculations, see the [LoRA and QLoRA deep dive](28_Interview_Deep_Dive.md#2-lora-qlora-and-training-memory).
+For further adapter parameter and memory calculations, see the [LoRA and QLoRA deep dive](../interview/interview-deep-dive.md#2-lora-qlora-and-training-memory).
 
 Five complementary angles per topic: fundamentals, mechanism, application, diagnosis and design judgment. Formulas use natural logs unless stated. Cases and numbers are illustrative, not measured performance. Code labs at the end are instructional.
 

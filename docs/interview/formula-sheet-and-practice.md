@@ -1,7 +1,7 @@
-# One-day rapid revision: HCLTech LLM post-training
-Start with SFT, LoRA/QLoRA, RLHF/PPO/DPO/GRPO, distillation and evaluation. The recruiter explicitly named these; vLLM and accuracy improvement are the other certification topics. One day gives intensive revision, not guaranteed mastery.
+# LLM post-training formula sheet and interview practice
+For one day of review, start with SFT, LoRA and QLoRA, RLHF and preference optimization, distillation, and evaluation. Then work through inference and factual accuracy examples.
 
-Before moving to the next topic, explain it aloud using four steps: what problem it solves, the mechanism or objective, one numerical example, and one failure to test. For expanded model answers and worked calculations, use the [interview deep dive](28_Interview_Deep_Dive.md) together with the detailed sections in each course guide.
+Before moving to the next topic, explain it aloud using four steps: what problem it solves, the mechanism or objective, one numerical example, and one failure to test. For expanded model answers and worked calculations, use the [interview deep dive](interview-deep-dive.md) together with the detailed sections in each course guide.
 
 ## A. 12-hour study plan (breaks and sleep outside study time)
 
@@ -13,25 +13,25 @@ Before moving to the next topic, explain it aloud using four steps: what problem
 | 90 min | RM, RLHF, PPO and GAE | Course 4 |
 | 75 min | DPO derivation and alternatives | Course 3 |
 | 45 min | GRPO/RLVR and verifiers | Course 4 |
-| 60 min | Teacher-student distillation | Recruiter |
-| 75 min | Evaluation, ablation and release | Recruiter |
+| 60 min | Teacher-student distillation | [Distillation supplement](distillation-evaluation-and-research.md#part-a--knowledge-distillation) |
+| 75 min | Evaluation, ablation and release | [Model evaluation](distillation-evaluation-and-research.md#part-b--model-evaluation-and-experimentation) |
 | 60 min | KV cache, vLLM, quantization | Course 2 |
 | 45 min | Accuracy, hallucinations, SQL, memory tuning | Course 1 |
 | 30 min | Distributed training/debug | Course 4 |
-| 60 min | Oral scenario mock | This file + recruiter |
+| 60 min | Oral scenario mock | [Research scenarios](distillation-evaluation-and-research.md#part-c--research-leadership-interview-scenarios) |
 | **720 min** | **12 hours** | Prioritize post-training |
 
 Use the Oral check column without notes at the end of each block. If you cannot give the mechanism, calculate the example and name the first diagnostic, return to the linked answers before moving on.
 
 | Topic | Oral check | Where to study |
 |---|---|---|
-| SFT and data | Draw shifted inputs and labels, then compute NLL and explain token weighting. | [SFT Q276–285](12_Supervised_Fine_Tuning.md#q276-what-is-instruction-response-sft-and-why-does-it-matter), [Nexusflow/UW](07_Course_Post_Training_Nexusflow_UW.md#8-detailed-interview-questions-and-worked-cases) |
-| PEFT | Calculate adapter parameters and distinguish weights, optimizer states and activations. | [LoRA and QLoRA](14_LoRA_QLoRA_PEFT.md) |
-| RLHF and PPO | Draw actor, reference, reward model and critic. Solve clipping for both advantage signs. | [AMD](08_Course_Fine_Tuning_RL_AMD.md#9-detailed-interview-questions-and-worked-cases) |
-| DPO and GRPO | Compute a reference-relative margin and a normalized group advantage. Explain zero-margin DPO and equal-reward GRPO. | [DPO](18_DPO_Preference_Optimization.md), [GRPO](19_GRPO_RLVR_Reasoning.md) |
-| Distillation and evaluation | Choose a target for mismatched tokenizers. Design a paired comparison and explain test leakage. | [Distillation](20_Knowledge_Distillation.md), [evaluation](21_Evaluation_Benchmarks_Safety.md) |
-| Inference | Size BF16 KV cache, explain page allocation and diagnose high TTFT. | [Red Hat](06_Course_Fast_Efficient_vLLM_RedHat.md#10-detailed-interview-questions-and-worked-cases), [advanced Transformer Q51–100](02_Questions_051-100_Advanced_Transformer.md) |
-| Accuracy and research | Diagnose a wrong SQL result, then propose the first experiment you would run on a new team. | [Lamini/Meta](05_Course_Improving_Accuracy_Lamini_Meta.md#9-detailed-interview-questions-and-worked-cases), [research design](26_Research_System_Design.md) |
+| SFT and data | Draw shifted inputs and labels, then compute NLL and explain token weighting. | [SFT Q276–285](../training/supervised-fine-tuning.md#q276-what-is-instruction-response-sft-and-why-does-it-matter), [Nexusflow/UW](../courses/llm-post-training.md#8-detailed-interview-questions-and-worked-cases) |
+| PEFT | Calculate adapter parameters and distinguish weights, optimizer states and activations. | [LoRA and QLoRA](../training/parameter-efficient-fine-tuning.md) |
+| RLHF and PPO | Draw actor, reference, reward model and critic. Solve clipping for both advantage signs. | [AMD](../courses/fine-tuning-and-reinforcement-learning.md#9-detailed-interview-questions-and-worked-cases) |
+| DPO and GRPO | Compute a reference-relative margin and a normalized group advantage. Explain zero-margin DPO and equal-reward GRPO. | [DPO](../alignment/direct-preference-optimization.md), [GRPO](../alignment/grpo-and-verifiable-rewards.md) |
+| Distillation and evaluation | Choose a target for mismatched tokenizers. Design a paired comparison and explain test leakage. | [Distillation](../training/knowledge-distillation.md), [evaluation](../evaluation/evaluation-benchmarks-and-safety.md) |
+| Inference | Size BF16 KV cache, explain page allocation and diagnose high TTFT. | [Red Hat](../courses/efficient-llm-inference.md#10-detailed-interview-questions-and-worked-cases), [advanced Transformer Q51–100](../foundations/transformer-internals.md) |
+| Accuracy and research | Diagnose a wrong SQL result, then propose the first experiment you would run on a new team. | [Lamini/Meta](../courses/improving-llm-accuracy.md#9-detailed-interview-questions-and-worked-cases), [research design](../engineering/research-and-system-design.md) |
 
 ## B. Formula sheet — reproduce on whiteboard
 
@@ -339,34 +339,34 @@ Answer aloud with definition, formula, mechanism, failure mode, and concrete exa
 |---:|---|---|
 | 1 | Full post-training lifecycle | Q6, Course 3 |
 | 2 | Pretraining vs continued vs SFT | Q7–9 |
-| 3 | Derive SFT objective | [Course 3, Section 2](07_Course_Post_Training_Nexusflow_UW.md#2-supervised-fine-tuning-sft) |
-| 4 | LoRA math | [Course 3, Section 3](07_Course_Post_Training_Nexusflow_UW.md#3-lora-and-qlora-mathematics) |
-| 5 | QLoRA NF4 double quant | [Course 3, Section 3](07_Course_Post_Training_Nexusflow_UW.md#3-lora-and-qlora-mathematics) |
-| 6 | Tune 7B limited memory | Recruiter C5 |
-| 7 | SFT data pipeline | [Course 3, Section 2](07_Course_Post_Training_Nexusflow_UW.md#2-supervised-fine-tuning-sft) |
-| 8 | RLHF end to end | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
-| 9 | Reward model training | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
-| 10 | Bradley-Terry | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
-| 11 | KL in RLHF | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
-| 12 | PPO clipped objective | [Course 4, Section 3](08_Course_Fine_Tuning_RL_AMD.md#3-ppo--proximal-policy-optimization) |
-| 13 | Actor critic RM reference roles | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
-| 14 | DPO loss | [Course 3, Section 5](07_Course_Post_Training_Nexusflow_UW.md#5-dpo-derivation-and-numerical-example) |
+| 3 | Derive SFT objective | [Course 3, Section 2](../courses/llm-post-training.md#2-supervised-fine-tuning-sft) |
+| 4 | LoRA math | [Course 3, Section 3](../courses/llm-post-training.md#3-lora-and-qlora-mathematics) |
+| 5 | QLoRA NF4 double quant | [Course 3, Section 3](../courses/llm-post-training.md#3-lora-and-qlora-mathematics) |
+| 6 | Tune 7B limited memory | [Limited-memory training](distillation-evaluation-and-research.md#c5-train-7b-with-limited-device-memory) |
+| 7 | SFT data pipeline | [Course 3, Section 2](../courses/llm-post-training.md#2-supervised-fine-tuning-sft) |
+| 8 | RLHF end to end | [Course 4, Section 2](../courses/fine-tuning-and-reinforcement-learning.md#2-rlhf-pipeline) |
+| 9 | Reward model training | [Course 4, Section 2](../courses/fine-tuning-and-reinforcement-learning.md#2-rlhf-pipeline) |
+| 10 | Bradley-Terry | [Course 4, Section 2](../courses/fine-tuning-and-reinforcement-learning.md#2-rlhf-pipeline) |
+| 11 | KL in RLHF | [Course 4, Section 2](../courses/fine-tuning-and-reinforcement-learning.md#2-rlhf-pipeline) |
+| 12 | PPO clipped objective | [Course 4, Section 3](../courses/fine-tuning-and-reinforcement-learning.md#3-ppo--proximal-policy-optimization) |
+| 13 | Actor critic RM reference roles | [Course 4, Section 2](../courses/fine-tuning-and-reinforcement-learning.md#2-rlhf-pipeline) |
+| 14 | DPO loss | [Course 3, Section 5](../courses/llm-post-training.md#5-dpo-derivation-and-numerical-example) |
 | 15 | DPO vs PPO | Course 3/4 |
-| 16 | GRPO why no critic | [Course 4, Section 4](08_Course_Fine_Tuning_RL_AMD.md#4-grpo--group-relative-policy-optimization) |
-| 17 | RLVR | [Course 4, Section 4](08_Course_Fine_Tuning_RL_AMD.md#4-grpo--group-relative-policy-optimization) |
-| 18 | Reward hacking | [Course 4, Section 5](08_Course_Fine_Tuning_RL_AMD.md#5-failure-modes-and-mitigations) |
-| 19 | KD math | Recruiter A2–3 |
-| 20 | Temperature and T² | Recruiter A2–3 |
-| 21 | Distill 70B→7B | Recruiter A6 |
-| 22 | Evaluate a finetuned LLM | Recruiter B |
-| 23 | Catastrophic forgetting | Q43; Course 3/4; Recruiter C2 |
-| 24 | Ablation design | Recruiter B4 |
+| 16 | GRPO why no critic | [Course 4, Section 4](../courses/fine-tuning-and-reinforcement-learning.md#4-grpo--group-relative-policy-optimization) |
+| 17 | RLVR | [Course 4, Section 4](../courses/fine-tuning-and-reinforcement-learning.md#4-grpo--group-relative-policy-optimization) |
+| 18 | Reward hacking | [Course 4, Section 5](../courses/fine-tuning-and-reinforcement-learning.md#5-failure-modes-and-mitigations) |
+| 19 | KD math | [Temperature and soft targets](distillation-evaluation-and-research.md#a2-dark-knowledge-softmax-and-temperature) |
+| 20 | Temperature and T² | [Temperature and soft targets](distillation-evaluation-and-research.md#a2-dark-knowledge-softmax-and-temperature) |
+| 21 | Distill 70B→7B | [Distillation pipeline](distillation-evaluation-and-research.md#part-a--knowledge-distillation) |
+| 22 | Evaluate a finetuned LLM | [Model evaluation](distillation-evaluation-and-research.md#part-b--model-evaluation-and-experimentation) |
+| 23 | Catastrophic forgetting | [Forgetting scenario](distillation-evaluation-and-research.md#c2-your-fine-tuned-model-improves-domain-accuracy-but-loses-coding) |
+| 24 | Ablation design | [Experimental design](distillation-evaluation-and-research.md#b4-experimental-design-and-statistical-inference) |
 | 25 | Loss down score down | Q43, Q149 |
-| 26 | PagedAttention/batching | [Course 2, Section 3](06_Course_Fast_Efficient_vLLM_RedHat.md#3-pagedattention-and-continuous-batching) |
+| 26 | PagedAttention/batching | [Course 2, Section 3](../courses/efficient-llm-inference.md#3-pagedattention-and-continuous-batching) |
 | 27 | Training/inference memory | Q46,Q67; Course 4 |
-| 28 | Quantization and quality | [Course 2, Section 5](06_Course_Fast_Efficient_vLLM_RedHat.md#5-quantization-and-compression) |
+| 28 | Quantization and quality | [Course 2, Section 5](../courses/efficient-llm-inference.md#5-quantization-and-compression) |
 | 29 | Reduce hallucinations | Course 1 |
-| 30 | Build complete platform | Q100, Recruiter C1 |
+| 30 | Build complete platform | [Domain LLM scenario](distillation-evaluation-and-research.md#c1-build-a-domain-llm-from-zero-using-existing-base-checkpoint) |
 
 ## F. Oral mastery checklist
 - [ ] Derive SFT cross-entropy and verify shift/mask.
@@ -410,4 +410,4 @@ Next: [MiniLLM](https://arxiv.org/abs/2306.08543), [DeepSeek-R1](https://arxiv.o
 | 1801–1875 | Accuracy, memory tuning and hallucinations | 75 |
 | 1876–2000 | Research, debugging and system design | 125 |
 
-The expanded pack contains Q1–2000, exactly once. Q201–2000 use 360 five-angle topic groups (fundamentals, mechanisms, application/numericals, debugging/analysis and advanced research/design), replacing the original proposed difficulty distribution. See the [master index](00_HCLTech_2000_Question_Bank_Index.md).
+The expanded pack contains Q1–2000, exactly once. Q201–2000 use 360 five-angle topic groups (fundamentals, mechanisms, application/numericals, debugging/analysis and advanced research/design), replacing the original proposed difficulty distribution. See the [master index](question-bank.md).
