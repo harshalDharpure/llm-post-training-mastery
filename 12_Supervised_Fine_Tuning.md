@@ -43,13 +43,13 @@ Start by reproducing the baseline with the exact evaluation prompt and decoding 
 
 ### Q280. When choose SFT before preference alignment?
 
-**Advanced design.** When basic task format and behavior are unreliable, establish a competent policy first; already aligned model may need only preferences.
+Use supervised fine-tuning first when the model has trouble attempting the task, following its format, or giving a complete answer. For example, if both candidates for a loan-status lookup are invalid JSON, a preference label between them teaches less than a correct demonstration. Once the policy reliably produces usable responses, paired preferences can address differences such as unnecessary detail or unsupported wording. An instruction-tuned checkpoint may already be good enough to start from. Establish that with a held-out baseline before adding another training stage.
 
 ## 02. conditional maximum likelihood
 
 ### Q281. What is conditional maximum likelihood, and why does it matter?
 
-**Fundamental.** Learn response distribution conditioned on prompt rather than unconditional corpus likelihood.
+Conditional maximum likelihood teaches a model which answer to produce given a particular prompt. “Maximum likelihood” means increasing the probability it assigns to the demonstrated answer. “Conditional” means the prompt remains part of what the model sees. For two prompts that ask for different output formats, the model can learn different responses even when the subjects are similar. The loss can focus on assistant targets while preserving the user prompt as visible context.
 
 ### Q282. How does conditional maximum likelihood work in practice?
 
@@ -65,7 +65,7 @@ The probabilities multiply to 0.1. Taking the negative natural log gives 2.30258
 
 ### Q284. Why is sequence NLL biased toward shorter completions in comparison?
 
-**Debugging / analysis.** Product likelihood tends lower with length; compare per-token losses or task metrics when appropriate.
+A completion's sequence probability multiplies one probability for each token. Each added factor is at most 1, so even equally predictable tokens make a longer sequence less likely in total. Two tokens with probability 0.5 each have probability 0.25, while four such tokens have probability 0.0625. The average negative log probability per token is identical in both cases. Use that average when comparing token predictability and a task metric when comparing answer quality.
 
 ### Q285. How choose sequence vs token mean for SFT?
 
@@ -77,15 +77,15 @@ With answers containing 10 and 100 target tokens, a token average gives the long
 
 ### Q286. What is assistant role boundaries, and why does it matter?
 
-**Fundamental.** Template marks assistant response and turn termination so target tokens align with behavior learned by checkpoint.
+Role boundaries tell the model where a system or user message ends and where the assistant response begins. Chat checkpoints see these boundaries through special markers or a specific serialization pattern. The same boundaries help the trainer identify which tokens should receive loss. If the mask begins in the user message or ends before the assistant stop marker, the model can learn the wrong speaker or fail to stop. Inspect one tokenized conversation with roles and labels side by side.
 
 ### Q287. How does assistant role boundaries work in practice?
 
-**Mechanism.** Serialize full conversation and obtain reliable token-level assistant spans; supervise response and required terminators only.
+Start with structured messages in which each message has a role. Render the entire conversation using the checkpoint's chat template. If the tokenizer and template can return an assistant-token mask, use it and verify its boundaries. Otherwise map the intended response spans to the actual rendered tokens. Confirm that user and tool-result labels are excluded, the intended assistant text is included, and the correct end-of-turn token is supervised when required.
 
 ### Q288. User text contains literal assistant marker, how prevent false supervision?
 
-**Scenario / numerical.** Use structured role serialization and template-derived spans, not regex searching raw content.
+A user may type the same visible string as a role marker while quoting a prompt or asking about the model. Searching raw text for that string can accidentally mark the quoted text as assistant supervision. Use the structured message role and the span recorded by the template. Create a test case with the literal marker inside the user message, then confirm the only supervised targets are the actual assistant text and the intended end marker.
 
 ### Q289. Why is the assistant prefix duplicated?
 
@@ -95,57 +95,57 @@ For most chat templates, training serializes an existing assistant answer, while
 
 ### Q290. How handle custom tool-call roles?
 
-**Advanced design.** Use checkpoint-supported tool schema/role template; test assistant calls, tool results and final-answer boundaries.
+Use the checkpoint's tool serialization when possible. A conversation may contain a user request, an assistant tool call, a tool result, then an assistant answer. The tool result can remain visible as input, while the assistant call and final response can both be supervised if the task needs them. Verify that the serialized arguments parse, recognize the correct role markers, and distinguish execution success from the final answer's factual correctness.
 
 ## 04. SFT multi-turn supervision
 
 ### Q291. What is SFT multi-turn supervision, and why does it matter?
 
-**Fundamental.** Conversation training may supervise all assistant turns or only selected turns based on task policy.
+Multi-turn supervision chooses which assistant responses in a conversation count toward training loss. If every assistant turn is a vetted demonstration, supervise all of them. If earlier turns exist to explain the context for a final correction, supervise the final response only. This choice changes what behavior the model is rewarded for repeating. Keep relevant conversation history visible so the final answer can still depend on facts or constraints from earlier messages.
 
 ### Q292. How does SFT multi-turn supervision work in practice?
 
-**Mechanism.** Mask system/user/tool-result spans, preserve history as context; choose final-only if earlier assistant turns are merely context.
+Render the full conversation once and identify the target spans from structured roles. Keep the user's turns and tool results visible but mask their labels when the model should only learn assistant actions. Then choose all assistant spans or a selected final span. Validate the mask after truncation, since truncation can remove either a required earlier constraint or the final answer. Inspect the actual supervised tokens rather than counting text characters.
 
 ### Q293. Two assistant turns of 30 and 70 tokens; final-only supervised count?
 
-**Scenario / numerical.** 70 excluding any policy-specific markers; all-turn supervision would have 100 before terminators.
+There are **70 supervised answer tokens** under final-turn-only supervision. If both assistant turns are supervised, there are $30+70=100$ before adding any required terminators. The earlier 30 tokens can still be visible when predicting the final answer. Count end markers only if your label policy includes them, and use the actual tokenized mask to decide rather than assuming one marker per turn.
 
 ### Q294. Why do prior assistant errors become learned?
 
-**Debugging / analysis.** Datasets contain low-quality historical assistant labels; mask undesired turns or correct them.
+If earlier assistant mistakes remain in a supervised span, the objective increases their probability just as it does for correct labels. For example, a mistaken old price may be corrected in the last turn, but all-turn supervision still treats the earlier wrong answer as a target. Review which turns represent desired behavior. Correct bad targets or mask them and use the final correction as the supervised answer when prior mistakes are necessary context.
 
 ### Q295. How balance multi-turn versus single-turn examples?
 
-**Advanced design.** Match deployment dialogue lengths and evaluate context carryover, instruction changes and forgetting.
+Match the conversations your assistant will actually encounter. Keep single-turn examples for task basics and add multi-turn examples where the right answer depends on earlier context, a correction or a tool result. Compare more than raw training records because long conversations can contribute far more supervised tokens. Evaluate standalone requests and tests that require recalling earlier constraints, applying a later correction, or ignoring information that has become obsolete.
 
 ## 05. train/serve prompt contract
 
 ### Q296. What is train/serve prompt contract, and why does it matter?
 
-**Fundamental.** Serialized roles, special IDs and output grammar must match at both training and generation.
+The train-and-serve prompt contract is the set of formatting choices shared by training and generation. It includes the chat template, tokenizer revision, system defaults, tool syntax and stop markers. A checkpoint trained to expect one assistant header may behave unpredictably if production inserts another. Keep a few fixed conversations to compare exact rendered token IDs in training and serving. Inspecting raw text alone may hide a duplicate or missing special token.
 
 ### Q297. How does train/serve prompt contract work in practice?
 
-**Mechanism.** Version model, tokenizer, chat template, tool serialization, system defaults and EOS list together.
+Save the checkpoint revision with the tokenizer, chat template and generation configuration used to train it. Document how system messages and tools are serialized. For representative requests, record the token sequence up to the point where the assistant begins generating and compare it with the same prefix produced by the serving stack. Run this check whenever a template or tokenizer changes, since changes can silently alter prompt structure even with identical user text.
 
 ### Q298. Training includes a system message but deployment omits it; what test?
 
-**Scenario / numerical.** Run paired evaluation with/without exact trained format; if regression, restore template or adapt with representative data.
+Run the same held-out requests with and without the training-time system message. Keep the model, examples and decoding settings fixed. Compare correctness, format adherence and latency if the message materially changes prompt length. Look at individual disagreements to see whether omitting it removes a required instruction or simply changes tokenization. If production must omit that message and results regress, train or validate again with that exact target format.
 
 ### Q299. Why does model emit user markers?
 
-**Debugging / analysis.** May learn wrong turn termination or template mismatch; inspect target tokens and stop criteria.
+Inspect the generated token IDs around the first user marker. It may be a special chat token that should never follow a completed assistant answer, or ordinary text that resembles a role marker. Compare the template's expected end-of-turn token with the server's stopping configuration. Also check whether training labels ever supervised user markers by mistake. Repair the stage supported by the token trace, then test short answers and multi-turn follow-ups.
 
 ### Q300. When design a new template?
 
-**Advanced design.** Only when task demands and enough adaptation/compatibility work justified; prefer existing checkpoint contract.
+Use the model's established template when it can represent your roles and task. A new template can be justified when the checkpoint lacks necessary structures and you are prepared to adapt and evaluate the resulting model. Creating a new wrapper is easy, but training examples, generation prefixes, tokenizer settings and stopping behavior must all follow it. Compare against the original template on held-out data, including existing general capabilities and the new workflow.
 
 ## 06. prompt-completion boundary alignment
 
 ### Q301. What is prompt-completion boundary alignment, and why does it matter?
 
-**Fundamental.** Tokenizer merges across whitespace/text boundaries can change IDs relative to separately encoded strings.
+Tokenizers sometimes combine neighboring characters into a single token. As a result, tokenizing the prompt and completion separately can give different token IDs from tokenizing the joined text. If you use the separately tokenized prompt length to mark the boundary in the joined sequence, the first supervised token can be omitted or a prompt token can be labeled. Prefer a reliable assistant mask from the complete rendering and test representative spaces, delimiters and languages.
 
 ### Q302. How does prompt-completion boundary alignment work in practice?
 
@@ -155,7 +155,7 @@ Render chosen, rejected and prompt-only sequences with the same template and ins
 
 ### Q303. Prompt ends 'micro' and answer begins 'architecture'; what risk?
 
-**Scenario / numerical.** Combined tokenizer may merge; assigning labels using separately tokenized prompt length can shift boundary.
+Suppose one tokenizer has a token for “microarchitecture.” The joined string can use that single token even if the separate strings use tokens for “micro” and “architecture.” The joined token then overlaps the character boundary, so the standalone prompt's token count cannot find a clean split. Inspect the actual rendered text and offsets. If the format allows it, use a stable separator or the model's assistant role marker to establish a boundary that the tokenizer respects.
 
 ### Q304. What causes first completion token excluded from loss?
 
@@ -165,17 +165,17 @@ Inspect the input tokens, label indices and preceding logits that score each tar
 
 ### Q305. How ensure boundary correctness automatically?
 
-**Advanced design.** Use golden examples with multilingual text, whitespace, empty response and special markers; check decoded supervised content.
+Create a small set of fixed examples with known supervised spans. Include leading spaces, Unicode, multi-turn messages, a long prompt near truncation and a response containing the literal role-marker text. Render each example, decode the supervised token sequence, and verify it matches the intended assistant content plus any required stop token. Reject or explicitly handle all-masked rows. Run these checks when changing the tokenizer, template or collation code.
 
 ## 07. EOS supervision and stopping
 
 ### Q306. What is EOS supervision and stopping, and why does it matter?
 
-**Fundamental.** Correct termination is learned by training boundary token and respected by generation configuration.
+End-of-sequence supervision gives the model examples of when a completion is finished. In a chat model, an end-of-turn token may be the appropriate boundary instead of a generic end-of-sequence token. Training should usually make the expected terminator a supervised target, and generation should recognize it as a stop. If one side uses a different ID, the model can emit the learned token and keep generating until it hits the maximum length.
 
 ### Q307. How does EOS supervision and stopping work in practice?
 
-**Mechanism.** Select correct EOS/EOT tokens as targets and generation stop IDs; distinguish true terminators from pad positions.
+Find the checkpoint's actual end-of-turn and end-of-sequence IDs from its template and generation configuration. Check that a complete assistant demonstration ends with an intended token and that token survives truncation and masking. Then verify the serving engine stops when the same token is generated. When padding shares its ID, use valid positions or the attention mask to distinguish a real terminator from an artificial padding token.
 
 ### Q308. PAD shares EOS ID; how mask padding safely?
 
@@ -191,29 +191,29 @@ Check whether genuine end markers are supervised, survive truncation and match t
 
 ### Q310. When use multiple stopping tokens?
 
-**Advanced design.** If checkpoint recognizes several valid terminal roles; verify no premature stops in tool calls.
+Multiple stop tokens are useful when the checkpoint can end a response with more than one valid boundary, such as distinct end-of-turn and end-of-sequence markers. Start from the checkpoint's generation settings, then verify each accepted ID on examples of plain responses and structured tool calls. An overly broad rule can end generation halfway through a valid JSON argument. Track premature termination as well as outputs that continue past their intended boundary.
 
 ## 08. loss-mask invariants
 
 ### Q311. What is loss-mask invariants, and why does it matter?
 
-**Fundamental.** A mask defines which next-token targets contribute to objective, independent of attention permission.
+Loss-mask invariants are checks that should hold for every tokenized batch. Valid labels identify exactly the next tokens you want the model to learn. Ignored labels should cover padding and any context-only spans. The attention mask is a separate control that decides which input positions can be read. Keeping a user request visible while excluding its labels is normal completion-only training. Inspect one batch to confirm both masks express the intended behavior.
 
 ### Q312. How does loss-mask invariants work in practice?
 
-**Mechanism.** Labels valid vocabulary IDs or -100; align unshifted input labels and shift exactly once. Count valid targets.
+Build one label at each input position, matching the input token ID for supervised targets and using the trainer's ignore value for excluded positions. In many PyTorch causal language models the forward pass applies the next-token shift internally. Shifting both your labels and the model loss would train against the wrong token. Verify on a toy example that the logit at the assistant header predicts the first answer token, then count how many labels remain valid in the actual loss.
 
 ### Q313. All tokens are masked in one batch; what loss risk?
 
-**Scenario / numerical.** Mean over zero valid targets undefined; filter/reject before training and log rate.
+A token-average loss divides the summed loss by the number of valid targets. If every label is masked, that denominator is zero and a trainer may return NaN or handle the batch specially. Common causes are truncation that removes the response and missing assistant spans from a template. Count valid supervised labels before training, log rejected examples and confirm every optimizer update has valid global targets. In distributed training, keep skipping and synchronization consistent across ranks.
 
 ### Q314. What if -100 appears in input IDs?
 
-**Debugging / analysis.** Embedding lookup invalid; keep IDs valid and place ignore index only in labels.
+The ignore value marks a label that should not contribute to cross-entropy. It is not a vocabulary token. Putting minus 100 into input IDs can cause the embedding lookup to fail because it expects valid token indices. Keep the real prompt and padding IDs in model inputs, apply an appropriate attention mask, and store minus 100 only in labels if your loss uses that convention. Verify both tensor ranges in a collator check.
 
 ### Q315. How test a collator before training?
 
-**Advanced design.** Assert shapes, ID ranges, target count, pad exclusion and decoded labels against golden rendered responses.
+Use a small batch with known prompt, response and padding spans. Verify the input and label shapes, vocabulary range, valid target count and ignored padding. Decode the target tokens and compare them with the expected answer including the intended stop marker. Then run one forward pass and compare the library's loss with a manual calculation for the same targets. This catches a duplicated shift, incorrect reduction or missing mask before an expensive run.
 
 ## 09. right padding during training
 

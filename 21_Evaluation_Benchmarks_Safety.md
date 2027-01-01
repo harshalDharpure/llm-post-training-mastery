@@ -22,17 +22,17 @@ If 100 independent cases contain 20 where only the candidate succeeds and 8 wher
 
 ### Q1354. Why comparing different benchmarks invalid?
 
-**Debugging / analysis.** Task distributions and scoring differ; match examples and protocol or qualify comparisons.
+Two benchmark scores may differ because the questions, domains, metrics or prompt formats differ. For example, 85% accuracy on short classification tasks cannot be subtracted from 78% execution accuracy on SQL tasks to infer a training regression. To measure the effect of a change, run baseline and candidate on the same examples with comparable scoring, tool access and decoding. Report results on different benchmarks as separate measurements with their protocols.
 
 ### Q1355. How select baseline?
 
-**Advanced design.** Use base, current production and strongest relevant affordable alternative; establish before training.
+Use the baseline that answers your deployment question. For a proposed replacement, compare against the current production system. To isolate post-training gains, also compare against the checkpoint you started from. A simple prompt-only or retrieval baseline can show whether training adds value. Give each baseline appropriate but comparable prompts and evaluate it on the same held-out examples. Record revisions and settings so the comparison can be reproduced.
 
 ## 02. held-out test discipline
 
 ### Q1356. What is held-out test discipline, and why does it matter?
 
-**Fundamental.** Final test estimates generalization and must not guide repeated hyperparameter choices.
+A held-out test set estimates how the final recipe performs on data that did not influence its design. Select hyperparameters and checkpoints on development data. Use the test set when the evaluation criteria and recipe are fixed. If you inspect test errors and use them to tune the model, those examples now inform development, so reserve a fresh test set for a final estimate. This separates a genuinely unseen evaluation from repeated optimization.
 
 ### Q1357. How does held-out test discipline work in practice?
 

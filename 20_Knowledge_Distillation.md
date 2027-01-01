@@ -30,13 +30,13 @@ For code, run generated solutions against independent tests; for factual tasks, 
 
 ### Q1205. When distillation beneficial?
 
-**Advanced design.** Deployment cost or latency constrained and target capabilities transferable; compare direct SFT and larger model.
+Distillation is useful when a strong teacher performs well but is too expensive or slow to serve and a smaller student can recover enough quality. Start with a direct SFT baseline for that student. Compare it with a distilled version on unseen tasks and evaluate both under the same target traffic, including quality, latency and throughput. A smaller parameter count helps the memory budget, but the change is worthwhile only if the deployed model meets its quality and serving requirements.
 
 ## 02. hard-label distillation
 
 ### Q1206. What is hard-label distillation, and why does it matter?
 
-**Fundamental.** Teacher-generated completions become supervised targets; works without access to teacher logits.
+Hard-label distillation treats a teacher's selected answer as the student's training target. The student receives the text of the answer and learns to predict its tokens, much like ordinary supervised fine-tuning. This works when the teacher is accessible only through a chat API. It does not reveal how the teacher scored alternative tokens, so question selection and answer verification matter. For example, test teacher-generated SQL against trusted results before using it as a target.
 
 ### Q1207. How does hard-label distillation work in practice?
 
@@ -44,7 +44,7 @@ For code, run generated solutions against independent tests; for factual tasks, 
 
 ### Q1208. Teacher provides text only; how train?
 
-**Scenario / numerical.** Treat verified responses as SFT demonstrations with student template and labels; respect permitted use.
+Generate teacher completions on training prompts, verify them with task-specific checks and keep the accepted questions and answers. Train the student using its own tokenizer and chat template with a loss on the intended answer tokens. Hold out prompt sources before generation to reduce duplicate leakage. Compare the student with a directly fine-tuned baseline and the teacher using independent labels or verified execution. Agreement with the teacher is secondary to actual correctness.
 
 ### Q1209. Why student overfits teacher style?
 

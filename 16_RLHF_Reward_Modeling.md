@@ -30,7 +30,7 @@ Annotators can prefer fluent or agreeable answers containing incorrect claims. I
 
 ### Q755. When use RLHF over DPO?
 
-**Advanced design.** Online exploration and reward signals valuable enough to justify rollout/critic infrastructure; compare quality-cost.
+Choose online reward-based RL when a credible reward can score new responses and you want the policy to explore behavior outside the fixed preference pairs. For example, a reliable program evaluator can score new solutions for each prompt. If you already have high-quality, representative comparisons, a DPO run is usually a simpler experiment because it uses those examples directly. Compare both against the same SFT checkpoint, and include generation cost, scorer latency and independent accuracy in the decision.
 
 ## 02. Bradley-Terry preference model
 

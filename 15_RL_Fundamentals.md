@@ -252,9 +252,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q732. How does Monte Carlo policy gradient work in practice?
 
-**Mechanism.** With rollout return $R$ and no explicit parameter dependence in the reward, $
-abla_\theta J=\mathbb E[R\sum_t
-abla_\theta\log\pi_\theta(a_t\mid s_t)]$. An action-independent baseline can reduce variance.
+Sample a completion and compute its return. Then differentiate the log probability of each sampled token under its preceding context. Add those token gradients and weight them by the return for the basic sequence estimator. In practice, a baseline can center the weight so responses above the baseline are encouraged and those below it are discouraged. The formula assumes the reward has no separate direct dependence on the model parameters.
 
 ### Q733. If reward negative, how change sampled action?
 
@@ -336,9 +334,7 @@ abla_\theta\log\pi_\theta(a_t\mid s_t)]$. An action-independent baseline can red
 
 ## Deep-dive laboratory: from return to policy gradient
 
-For a transition $(s_t,a_t,r_t,s_{t+1})$, define $G_t=\sum_{k\ge0}\gamma^k r_{t+k}$. The Bellman expectation equation is $V^\pi(s)=\mathbb E_\pi[r+\gamma V^\pi(s')\mid s]$. The policy gradient follows from $
-abla p=p
-abla\log p$.
+For a transition from state $s$ to state $s'$, the Bellman expectation equation says that the value of $s$ equals the average immediate reward plus the discounted value of $s'$. A policy gradient uses the fact that differentiating an outcome's probability gives the probability times the gradient of its log. This lets us use sampled actions and their observed returns to estimate which changes would improve the policy.
 
 $$
 \nabla_\theta J=\mathbb E[\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)(G_t-b(s_t))].

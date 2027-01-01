@@ -24,11 +24,11 @@ For instance, an illustrative 3 seconds could contain 1.8 s queueing, 0.9 s pref
 
 ### Q1504. Why can GPU speed improve but user latency remain unchanged?
 
-**Debugging / analysis.** Queueing, tokenizer throughput, load balancing or streaming backpressure may dominate; break down the critical path.
+A serving request passes through queueing, tokenization, prefill, decoding and output transmission. Speeding up a GPU kernel only helps the time spent in that kernel. If most of a three-second first-token delay is queueing, cutting prefill by 100 milliseconds will not fix the main bottleneck. Trace each stage at the same traffic level and compare the p50 and p95 delays. Check streaming and client-side timing before attributing the whole delay to model computation.
 
 ### Q1505. How do you design overload behavior?
 
-**Advanced design.** Bound queues and admission by token demand, reject or route excess traffic, and preserve explicit per-tenant budgets.
+Set admission limits that account for input length, maximum output length and available KV cache. Reject excess requests promptly or route to a suitable overflow deployment once queueing would violate the latency target. For example, a system can have a small queue for interactive traffic and a separate queue for long offline jobs. Load test bursts and mixed lengths, recording first-token delay, rejections, throughput and fairness across workloads.
 
 ## 02. Prefill compute intensity
 
@@ -42,11 +42,11 @@ For instance, an illustrative 3 seconds could contain 1.8 s queueing, 0.9 s pref
 
 ### Q1508. What happens when prompt length doubles from 2k to 4k?
 
-**Scenario / numerical.** Attention pairwise work grows roughly fourfold for otherwise identical dense causal attention, while cache size and projection work double.
+For dense attention, each prompt token interacts with many other prompt tokens. Doubling prompt length from roughly 2,000 to 4,000 therefore makes the attention score computation roughly four times larger. The per-token projections and the amount of KV cache stored scale roughly with the number of tokens, so those components about double. Real latency depends on their relative contribution plus memory, batching and kernels. Measure separately rather than predicting exactly four times the end-to-end latency.
 
 ### Q1509. Why does increasing prefill batch size eventually hurt latency?
 
-**Debugging / analysis.** Longer batch execution and memory pressure can overwhelm parallelism gains; measure queueing and chunk sizes.
+Large prefill batches can improve accelerator throughput, but they can also fill the scheduler's token budget for longer intervals. That delays new requests and can interrupt progress of active decoding. Watch first-token delay and time between generated tokens together while varying the prefill budget under mixed prompt lengths. Consider smaller prefill chunks if long prompts monopolize work. Choose settings based on the number of requests meeting latency targets, not only peak tokens per second.
 
 ### Q1510. How would you isolate prefill throughput?
 

@@ -7,16 +7,13 @@ The public course emphasizes SFT and RLHF, evaluation-driven improvement, model 
 A causal LM policy $\pi_\theta(a\mid s)$ defines a distribution over next tokens. The state $s_t$ contains the prompt and generated prefix, and the action $a_t$ appends a token. The return is $G_t=\sum_{k\ge0}\gamma^k r_{t+k}$. Under policy $\pi$, $V^\pi(s)=\mathbb E_\pi[G_t\mid s_t=s]$ and $Q^\pi(s,a)=\mathbb E_\pi[G_t\mid s_t=s,a_t=a]$. The advantage $A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s)$ compares the action with the baseline for that state.
 
 ### Policy gradient (REINFORCE)
-For trajectory $y\sim\pi_\theta(\cdot\mid x)$, the objective is $J(\theta)=\mathbb E_{y\sim\pi_\theta}[R(y)]$. Applying $
-abla_\theta\pi_\theta=\pi_\theta
-abla_\theta\log\pi_\theta$ gives the policy gradient when the reward has no direct parameter dependence.
+For a response sampled from the model, the goal is to increase its expected reward. We can differentiate the probability assigned to the response even though the sampled token IDs are discrete. When reward depends on the sampled response and has no direct dependence on model weights, write the probability gradient as the probability times the gradient of its log. That lets the optimizer use a sampled response's score as a weight on its log-probability gradient.
 
 $$
 \nabla J=E[R(y)\nabla\log\pi_\theta(y\mid x)]=E[R(y)\sum_t\nabla\log\pi_\theta(a_t\mid s_t)].
 $$
 
-An action-independent baseline $b(s)$ satisfies $\mathbb E_{a\sim\pi_\theta(\cdot\mid s)}[b(s)
-abla_\theta\log\pi_\theta(a\mid s)]=0$. Subtracting it can reduce gradient variance. Estimate advantages across many representative prompts and score rollouts with a reliable reward.
+An action-independent baseline is an estimate of typical reward for the same state. If a response earns 0.8 and the baseline predicts 0.6, the response's advantage is 0.2. If it earns 0.4 instead, its advantage is minus 0.2. Subtracting a baseline that is the same for every possible action in a given state preserves the expected policy gradient and can reduce variance.
 
 On-policy learns from current policy (often a snapshot for PPO updates). Off-policy uses data from another behavior policy; importance ratios correct mismatch in principle but high variance can be problematic. Offline DPO uses static preference data, not online trajectory optimization.
 

@@ -36,7 +36,7 @@ GRPO is attractive when several responses to one prompt can be scored reliably a
 
 ### Q1106. What is group size and sample diversity, and why does it matter?
 
-**Fundamental.** Number of rollouts per prompt determines comparison quality, compute and chance of contrasting outcomes.
+Group size is the number of responses generated for a single prompt before estimating relative advantages. The useful signal comes from diversity in rewards. If four different responses all fail the verifier, they still provide no relative contrast for that prompt. Generating more responses increases compute and can improve the chance of observing both success and failure. Measure mixed-reward groups, successful responses per unit of generation and downstream quality when choosing a size.
 
 ### Q1107. How does group size and sample diversity work in practice?
 
@@ -56,13 +56,13 @@ Check raw model answers and individual reward components. If known-good answers 
 
 ### Q1110. How allocate generation budget?
 
-**Advanced design.** Trade more prompts against more rollouts per prompt; measure usable groups and learning per generated token.
+At a fixed generation budget, you can spend tokens on more prompts or on more responses per prompt. Favor a larger group when there is measurable variation but too few groups include both good and bad completions. Favor prompt coverage when a small group already has useful contrast, or when the model repeats the same failure regardless of group size. Run a controlled comparison with equal total generated tokens and track the share of groups that produce a useful training signal.
 
 ## 03. reward standardization in GRPO
 
 ### Q1111. What is reward standardization in GRPO, and why does it matter?
 
-**Fundamental.** Center rewards within prompt and optionally divide by group standard deviation to estimate comparative signal.
+Reward standardization measures how each response scores relative to the other responses for the same prompt. Start by subtracting the group's mean so above-average answers receive positive values and below-average answers receive negative values. Some versions also divide by the group's standard deviation to make updates less sensitive to the raw reward units. This changes how much different prompt groups contribute, so record which convention your implementation uses.
 
 ### Q1112. How does reward standardization in GRPO work in practice?
 
@@ -70,11 +70,11 @@ Check raw model answers and individual reward components. If known-good answers 
 
 ### Q1113. Rewards [0,1,2], population std√(2/3): advantages?
 
-**Scenario / numerical.** Approximately [-1.225,0,1.225], epsilon negligible.
+The mean reward is 1, so the three centered rewards are minus 1, 0 and plus 1. The population variance is $(1+0+1)/3=2/3$, and its square root is about 0.8165. Dividing each centered score by 0.8165 gives advantages of about **minus 1.225, 0 and plus 1.225** when epsilon is small. A sample standard deviation would yield a different number, so state the convention.
 
 ### Q1114. Why tiny variance causes instability?
 
-**Debugging / analysis.** Small denominator may amplify noise; epsilon and objective-specific normalization; inspect scores.
+When reward differences are tiny, subtracting the mean and dividing by a tiny standard deviation can make small scoring differences look important. Those differences may come from evaluator noise. Add a denominator floor or use a normalization variant suitable for the reward scale, then log low-variance groups and inspect example scores. An exactly constant group has zero centered rewards, while a nearly constant group can still produce a strong normalized contrast.
 
 ### Q1115. Should divide by std always?
 

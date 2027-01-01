@@ -30,13 +30,13 @@ This does not mean learning is stalled. The derivative with respect to the unsca
 
 ### Q980. When choose DPO over PPO?
 
-**Advanced design.** Static reliable preferences and limited online reward infrastructure; DPO cheaper but exploration limited.
+DPO is a good starting point when you have representative chosen and rejected answers and want to improve a known preference such as clarity or grounding. It scores pairs offline with a policy and reference. PPO-based RL can be useful when fresh generations and a reliable reward enable exploration, but it adds rollout and value estimation work. Compare both against a common SFT baseline and inspect independent generation quality, rather than selecting on preference loss or reward alone.
 
 ## 02. DPO KL-regularized derivation
 
 ### Q981. What is DPO KL-regularized derivation, and why does it matter?
 
-**Fundamental.** DPO reparameterizes implicit reward using optimal policy for KL-regularized expected reward.
+The derivation asks which policy would earn high reward while staying close to a reference model. The optimal policy assigns extra probability to high-reward answers relative to the reference. You can rearrange that relationship to express a response reward using the policy and reference log probabilities. Subtract the rewards of two answers to the same prompt and the prompt-specific normalization term disappears. DPO uses that reward difference to fit the observed preferences directly.
 
 ### Q982. How does DPO KL-regularized derivation work in practice?
 
@@ -46,17 +46,17 @@ The first expression is the optimum of expected reward minus $\beta$ times KL di
 
 ### Q983. Why partition function cancels?
 
-**Scenario / numerical.** Chosen and rejected share x, so beta log Z(x) identical; contrast only relative policy/ref logits.
+A normalization factor makes probabilities over all possible answers to a fixed prompt sum to one. Both answers in a preference pair share the same prompt, so that factor is identical for both. Taking the reward difference subtracts the identical terms and leaves only the policy-to-reference log-probability differences. That cancellation matters because enumerating every possible response to compute the normalizer would be impractical.
 
 ### Q984. What if prompt differs between pair?
 
-**Debugging / analysis.** Cancellation and comparison assumptions fail; enforce same conditioning context.
+A valid DPO pair compares two proposed answers to the same complete context. Different system messages, user histories or tool results can change what response is correct, even when the last user sentence is the same. The two answers would also have different prompt-dependent normalization terms, invalidating the standard cancellation. Validate pair data before training by comparing the full structured prompt and rendered token prefix for both branches.
 
 The normalization constant depends on the prompt, so two different prompts generally have different constants. Comparing their responses as if the contexts were identical invalidates the standard derivation and makes the label ambiguous. Validate that system messages, conversation history and truncation match before computing pairwise loss.
 
 ### Q985. What assumptions behind derivation?
 
-**Advanced design.** Fixed reference support, scalar reward preference model and idealized optimal distribution; actual training constrained model/data.
+The derivation assumes a common prompt, a fixed reference that covers the compared responses, a positive regularization strength and a pairwise preference model based on differences in scalar reward. It describes an ideal optimal policy. Training on finite examples with a real model only approximates that setup. Human preferences may be inconsistent or depend on multiple criteria. Audit ties and disagreements, and test whether better pair fit produces better answers on unseen requests.
 
 ## 03. DPO preference margin
 

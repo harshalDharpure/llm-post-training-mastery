@@ -82,7 +82,7 @@ Store generated token IDs, masks and old log probabilities with the actor snapsh
 
 ### Q891. What is PPO probability ratio, and why does it matter?
 
-**Fundamental.** Ratio compares updated action likelihood to sampled behavior likelihood.
+The PPO ratio compares the probability of a sampled action under the updated policy with the probability under the policy that originally produced it. A ratio of 1 means that action's probability is unchanged for that context. Above 1 means it became more probable. PPO multiplies the ratio by the advantage, which indicates whether the action did better or worse than its baseline. The ratio therefore measures change, while advantage tells you the direction the training signal favors.
 
 ### Q892. How does PPO probability ratio work in practice?
 
@@ -108,7 +108,7 @@ Multiplying token ratios yields the sequence ratio, so a modest discrepancy at e
 
 ### Q896. What is clipped surrogate positive advantage, and why does it matter?
 
-**Fundamental.** PPO clips incentive for increasing already favored actions beyond upper ratio boundary.
+Positive advantage means the sampled action did better than expected, so the optimizer should generally make it more likely. The clipped PPO objective caps the incentive once its probability ratio exceeds the upper clipping threshold. For example, with a positive advantage of 1 and a threshold of 20%, ratios of 1.2 and 1.5 both give a clipped surrogate value of 1.2. This cap applies to the sample's contribution to the objective. Other tokens or shared parameters can still change the actual ratio.
 
 ### Q897. How does clipped surrogate positive advantage work in practice?
 
@@ -122,7 +122,7 @@ The unclipped term is $1.6(2)=3.2$. With $\epsilon=0.2$, the clipped ratio is 1.
 
 ### Q899. Why ratio below lower bound still penalized for A positive?
 
-**Debugging / analysis.** Min chooses lower unclipped product, so decreasing good action remains disfavored.
+With positive advantage, making the action less likely should still hurt the objective. For example, with advantage 2 and ratio 0.5, the raw contribution is 1.0. At a clipping threshold of 20%, the clipped ratio is 0.8 and would produce a contribution of 1.6. PPO takes the smaller of the two and keeps 1.0. The lower boundary therefore does not hide an unfavorable action-probability decrease when its advantage is positive.
 
 ### Q900. Does clipping bound final policy change?
 

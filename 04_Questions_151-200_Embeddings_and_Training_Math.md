@@ -119,8 +119,7 @@ Compare identical exact search vs ANN; pooling/normalization/template, false neg
 Scalar criterion optimized: SFT NLL, RM pair loss, DPO reference-relative preference, PPO clipped reward objective, GRPO relative advantages, KD distribution loss. Learning objective is proxy; verify actual downstream behavior.
 
 ## Q177. ★ Gradient descent?
-Gradient descent uses $\theta_{t+1}=\theta_t-\eta
-abla_\theta\mathcal L$. For $\mathcal L(w)=w^2$, the update is $w_{t+1}=(1-2\eta)w_t$. Starting from $w_0=4$ with $\eta=0.2$ gives $w_8=4(0.6)^8\approx0.0672$. For this quadratic, $0<\eta<1$ converges, $\eta=1$ oscillates and $\eta>1$ diverges for nonzero starts.
+Gradient descent moves the parameters in the direction opposite the loss gradient. Multiply that gradient by the learning rate to set the size of the move. For the loss $L(w)=w^2$, the gradient is $2w$, so each update multiplies $w$ by $1-2\eta$, where $\eta$ is the learning rate. Starting from 4 with a learning rate of 0.2, eight updates give $4(0.6)^8\approx0.0672$. A rate of 1 makes the weight alternate between its original value and its negative. A rate above 1 increases its magnitude each step for a nonzero start.
 
 ## Q178. Numerical GD.
 For $\mathcal L=(w-3)^2$ and learning rate $\eta=0.1$, the gradient is $2(w-3)$. Starting from $w_0=0$ gives $w_1=0.6$, $w_2=1.08$, $w_3=1.464$, $w_4=1.7712$ and $w_5=2.01696$. The loss falls from $9$ to approximately $0.9664$.
