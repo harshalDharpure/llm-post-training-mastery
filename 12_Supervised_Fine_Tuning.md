@@ -1,5 +1,7 @@
 # Supervised fine-tuning — Q276–425
 
+For more masking examples, loss calculations and debugging guidance, see the [SFT deep dive](28_Interview_Deep_Dive.md#1-foundations-and-sft).
+
 Five complementary angles per topic: fundamentals, mechanism, application, diagnosis and design judgment. Formulas use natural logs unless stated. Cases and numbers are illustrative, not measured performance. Code labs at the end are instructional.
 
 ## 01. instruction-response SFT
@@ -8,17 +10,36 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Fundamental.** Supervised adaptation predicts desired completions conditioned on instructions, improving task behavior with curated examples.
 
+Each example specifies a context and a desired answer. The objective increases the probability of the answer given that context; it can teach format, style and task-specific behavior. It also reproduces systematic errors in the demonstrations, so source quality and held-out task evaluation matter. A base model that knows a fact may still need instruction tuning to answer in the requested format.
+
 ### Q277. How does instruction-response SFT work in practice?
 
 **Mechanism.** Teacher-force target tokens and minimize masked average negative log probability; use checkpoint-compatible template.
+
+Serialize roles with the checkpoint's chat template, tokenize, and construct labels marking intended assistant tokens. Given prompt $x$ and answer $y$, the token-mean loss is $-\sum_t m_t\log p_\theta(y_t\mid x,y_{<t})/\sum_t m_t$. During teacher forcing, previous *target* tokens form the prefix; causal masking prevents future-token leakage. Prompt labels can be ignored without preventing attention to the prompt. Inspect the shifted labels and end-of-turn supervision in the actual trainer.
+
+In this toy example, the assistant role marker is part of the prompt. Causal attention also allows each input to read earlier visible tokens. The model's internal shift pairs each logit position with the label one slot to its right.
+
+| Token index | Input token | Label at this index | Next token scored by logits at this index |
+|---:|---|---|---|
+| 0 | BOS | ignore | user marker, ignored |
+| 1 | user marker | ignore | question, ignored |
+| 2 | question | ignore | assistant marker, ignored |
+| 3 | assistant marker | ignore | answer, supervised |
+| 4 | answer | answer | EOS, supervised |
+| 5 | EOS | EOS | No next token |
 
 ### Q278. Base knows a fact but refuses to follow output schema; what tune?
 
 **Scenario / numerical.** Use instruction demonstrations containing valid schema and negative cases; evaluate format and semantic correctness separately.
 
+Compare a prompt-and-validator baseline, constrained decoding where supported, and SFT on reviewed examples if errors persist. Include required null fields and unsupported requests in the evaluation. Track parse rate separately from field-level correctness: a syntactically valid JSON object may still contain wrong answers.
+
 ### Q279. Why can loss improve while instruction following worsens?
 
 **Debugging / analysis.** Check accidental prompt supervision, poor data, truncation and evaluation chat template; compare original checkpoints.
+
+Start by reproducing the baseline with the exact evaluation prompt and decoding configuration. Decode a batch with labels displayed beside tokens; check user/assistant boundaries, padding, shift and truncation. Compare validation loss and task metrics for early and late checkpoints, then slice errors by task and length. If the task data is narrow, test general capability for forgetting. A falling training loss only means better fit to the supervised token distribution.
 
 ### Q280. When choose SFT before preference alignment?
 
@@ -32,11 +53,15 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q282. How does conditional maximum likelihood work in practice?
 
-**Mechanism.** For pair (x,y), optimize -sum_t log pi(y_t given x,y_<t); use mask to select target tokens.
+**Mechanism.** For prompt $x$ and answer $y$, the summed answer loss is $-\sum_t\log\pi_\theta(y_t\mid x,y_{<t})$. Use the mask to select valid response tokens and apply the intended reduction.
+
+Gather the log probability of each supervised label from the preceding token's logits. Keep prompt tokens visible and exclude their labels from a completion-only objective. Sum individual negative log probabilities and divide by the valid-token count for the token mean. Use the same reduction across packing and distributed accumulation.
 
 ### Q283. Response probabilities .8,.5,.25: sequence NLL?
 
-**Scenario / numerical.** Negative log(.8*.5*.25)=2.302585; token mean=.767528 nats.
+**Scenario / numerical.** The sequence NLL is $-\ln(0.8\cdot0.5\cdot0.25)\approx2.302585$ nats. The token mean is approximately $0.767528$ nats.
+
+The probabilities multiply to 0.1. Taking the negative natural log gives 2.302585 nats, and dividing by three gives 0.767528 nats per supervised token. If one target is masked, omit its individual loss and divide by the remaining two valid targets for a token mean.
 
 ### Q284. Why is sequence NLL biased toward shorter completions in comparison?
 
@@ -45,6 +70,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q285. How choose sequence vs token mean for SFT?
 
 **Advanced design.** Define desired weighting: every response equally or every token equally; inspect length/domain distribution.
+
+With answers containing 10 and 100 target tokens, a token average gives the longer answer ten times as much aggregate weight. A sequence average computes the mean within each response, then weights both responses equally. Choose based on whether each valid token or each response is the unit you want to weight evenly.
 
 ## 03. assistant role boundaries
 
@@ -63,6 +90,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q289. Why is the assistant prefix duplicated?
 
 **Debugging / analysis.** Inference prompt added twice or tokenization adds special markers again; inspect IDs and decoded representation.
+
+For most chat templates, training serializes an existing assistant answer, while inference renders history and optionally appends the next assistant header. If the runtime adds a header to text that already contains it, the token sequence contains two adjacent delimiters. Compare exact token IDs from training, local generation and production, including BOS and tokenizer-added special tokens.
 
 ### Q290. How handle custom tool-call roles?
 
@@ -122,6 +151,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** Render full sequence and derive response span from template/offsets; ensure ambiguous cross-boundary token handling documented.
 
+Render chosen, rejected and prompt-only sequences with the same template and inspect how the first continuation token is encoded. Prefer template-supported assistant spans when available. If a tokenizer merges across a boundary, counting independently tokenized prompt IDs can shift completion labels. Add representative boundary cases with whitespace, Unicode and special markers.
+
 ### Q303. Prompt ends 'micro' and answer begins 'architecture'; what risk?
 
 **Scenario / numerical.** Combined tokenizer may merge; assigning labels using separately tokenized prompt length can shift boundary.
@@ -129,6 +160,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q304. What causes first completion token excluded from loss?
 
 **Debugging / analysis.** Off-by-one mask or concatenation mismatch; inspect shifted logits/labels around boundary.
+
+Inspect the input tokens, label indices and preceding logits that score each target. A common bug is shifting labels manually when the model already does so. Another is an assistant mask that starts one token too late after a delimiter or whitespace merge. Compare a small batch with manually computed next-token loss.
 
 ### Q305. How ensure boundary correctness automatically?
 
@@ -148,9 +181,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Scenario / numerical.** Use attention_mask==0, not ID equality, so real termination labels remain.
 
+Construct the padding mask from original sequence lengths or the attention mask. Masking by token ID also hides real end-of-sequence targets when PAD and EOS share an ID. Confirm the real end marker stays supervised when intended.
+
 ### Q309. Why never-ending outputs after SFT?
 
 **Debugging / analysis.** Inspect EOS presence, truncation, loss mask and generation_config; compare actual token stream.
+
+Check whether genuine end markers are supervised, survive truncation and match the generation API's stop IDs. Inspect one generated sequence to see whether it emitted a different end-of-turn token that the server ignored. Longer output may also be learned from demonstration style, so measure EOS rates under the same decoding parameters.
 
 ### Q310. When use multiple stopping tokens?
 
@@ -296,7 +333,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q342. How does label smoothing work in practice?
 
-**Mechanism.** For V classes, target=(1-eps)*onehot+eps/V under common convention; CE to softened target.
+**Mechanism.** A common label-smoothing convention sets $q_i=(1-\epsilon)\mathbf{1}_{i=y}+\epsilon/V$ for class $i$, label $y$ and vocabulary size $V$. Minimize cross-entropy against $q$.
 
 ### Q343. V=10, eps=.1: correct-class target?
 
@@ -664,20 +701,22 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: SFT supervision and exact token weighting
 
-For a serialized conversation x₁…x_T, predict x_(t+1) using positions ≤t. With assistant-only binary mask m_(t+1), the loss is
+For a serialized conversation $x_1,\ldots,x_T$, the logit at index $t$ predicts $x_{t+1}$ from positions $1$ through $t$. Let $m_{t+1}$ indicate whether that target contributes to assistant-only loss.
 
-$$L_{SFT}=-\frac{\sum_{t=1}^{T-1}m_{t+1}\log p_\theta(x_{t+1}\mid x_{\le t})}{\sum_{t=1}^{T-1}m_{t+1}}.$$
+$$
+L_{SFT}=-\frac{\sum_{t=1}^{T-1}m_{t+1}\log p_\theta(x_{t+1}\mid x_{\le t})}{\sum_{t=1}^{T-1}m_{t+1}}.
+$$
 
 If the denominator is zero, reject or skip that training batch consistently across ranks. EOS may be included in supervised targets when learning to stop; padding and user tokens are excluded for completion-only training.
 
 ```mermaid
 flowchart LR
- A[Messages] --> B[Exact chat template]
- B --> C[Token IDs and role mask]
- C --> D[Shift labels by one]
- D --> E[Masked cross entropy]
- E --> F[Update trainable weights]
- F --> G[Free-generation evaluation]
+ A["Messages"] --> B["Exact chat template"]
+ B --> C["Token IDs and role mask"]
+ C --> D["Align next-token logits with labels"]
+ D --> E["Masked cross entropy"]
+ E --> F["Update trainable weights"]
+ F --> G["Free-generation evaluation"]
 ```
 
 **Worked example.** Prompt ids [10,11] and answer ids [20,21,2] yield labels [-100,-100,20,21,2] before the model's usual causal shift. Positions 1,2,3 predict answer 20,21,2; an assistant marker should be included or excluded consistently with the template. If two microbatches have 2 and 6 supervised labels with average NLL 2 and 1, the global NLL is (2×2+6×1)/8=1.25, not 1.5.

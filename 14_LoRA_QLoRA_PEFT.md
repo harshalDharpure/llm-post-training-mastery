@@ -1,20 +1,28 @@
 # LoRA, QLoRA and PEFT — Q526–675
 
+For further adapter parameter and memory calculations, see the [LoRA and QLoRA deep dive](28_Interview_Deep_Dive.md#2-lora-qlora-and-training-memory).
+
 Five complementary angles per topic: fundamentals, mechanism, application, diagnosis and design judgment. Formulas use natural logs unless stated. Cases and numbers are illustrative, not measured performance. Code labs at the end are instructional.
 
 ## 01. low-rank weight update
 
 ### Q526. What is low-rank weight update, and why does it matter?
 
-**Fundamental.** LoRA freezes pretrained matrix W and learns low-rank factors A,B; retains original model knowledge while reducing trainable parameters.
+**Fundamental.** LoRA freezes pretrained matrix W and learns low-rank factors A,B, reducing trainable parameters. Frozen base weights remain unchanged, but the combined model can still forget or regress on prior tasks.
+
+The learned update is constrained to rank at most $r$ for each adapted matrix. This often works well because useful task adaptations can be represented in a relatively small subspace, but it is an empirical design choice rather than a guarantee. Evaluate the combined base and adapter on the new task and on a fixed general regression suite.
 
 ### Q527. How does low-rank weight update work in practice?
 
-**Mechanism.** W_new=W+(alpha/r)BA, A shape r×d_in, B shape d_out×r; forward computes Wx plus adapter branch.
+**Mechanism.** Write $W_{\mathrm{new}}=W+(\alpha/r)BA$ with $A\in\mathbb R^{r\times d_{\mathrm{in}}}$ and $B\in\mathbb R^{d_{\mathrm{out}}\times r}$. The two branches compute $Wx$ and $(\alpha/r)B(Ax)$, then add their outputs.
+
+For an input $x$, the output is $Wx+(\alpha/r)B(Ax)$. The base matrix remains frozen, while gradients update A and B. One factor is often initialized to zero to make the initial update zero; this also means the other factor can initially have zero gradient. Rank affects update capacity, and scaling affects its magnitude; compare configurations under the same evaluation and compute budget.
 
 ### Q528. For W shape 3072×4096 and rank8, trainable parameters?
 
 **Scenario / numerical.** 8*(3072+4096)=57,344 versus 12,582,912 original entries (~0.456%).
+
+The factors have $8\times4096=32,768$ and $3072\times8=24,576$ parameters. Their sum is 57,344; dividing by $3072\times4096=12,582,912$ gives approximately 0.456%. This is for one projection matrix, not the percentage for the whole model. Activation and frozen-weight storage remain, so total GPU memory does not fall by the same percentage.
 
 ### Q529. Why adapter branch shape mismatch?
 
@@ -32,15 +40,19 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q532. How does rank and expressivity work in practice?
 
-**Mechanism.** rank(BA)≤r; parameters r*(d_in+d_out). Higher rank enlarges representable update family.
+**Mechanism.** The product obeys $\operatorname{rank}(BA)\le r$ and the trainable count is $r(d_{\mathrm{in}}+d_{\mathrm{out}})$. Increasing rank enlarges the family of representable updates.
 
 ### Q533. Rank8→32 for same projection increases parameter count how much?
 
 **Scenario / numerical.** Fourfold adapter parameters and optimizer state; wall-clock overhead may change differently.
 
+For a fixed projection, adapter count is $r(d_{\rm in}+d_{\rm out})$. Rank 32 uses four times as many parameters as rank 8. With standard LoRA and the same alpha, $\alpha/r$ simultaneously becomes one quarter as large. Report the scaling convention if attributing the result to rank.
+
 ### Q534. Why higher rank doesn't improve accuracy?
 
 **Debugging / analysis.** Data quality, optimization, target set or overfit may dominate; compare fixed token budgets.
+
+Larger rank increases the allowed update subspace, but performance can plateau because data quality, optimization, layer targets or task ambiguity limit gains. Inspect the validation learning curve and compare training and held-out scores. When changing rank at fixed alpha, also remember that the scale $\alpha/r$ changes.
 
 ### Q535. How select rank?
 
@@ -60,6 +72,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Scenario / numerical.** 32/16*.4=.8 before dropout/other transformations.
 
+The LoRA branch adds $(32/16)\cdot0.4=0.8$ to the base projection. This scalar example represents one output coordinate. In the full layer $B(Ax)$ is a vector, and its scale interacts with initialization, optimizer and rank.
+
 ### Q539. Why changing rank at fixed alpha harms comparison?
 
 **Debugging / analysis.** Scale changes as 1/r, affecting training dynamics; tune scaling and rank jointly.
@@ -76,7 +90,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q542. How does adapter initialization work in practice?
 
-**Mechanism.** If G=∂L/∂W', gradients cBᵀG and cGAᵀ. At B=0, A gradient zero initially, B nonzero possible.
+**Mechanism.** For $G=\partial\mathcal L/\partial W'$ and $W'=W+cBA$, the two gradients are $cB^\top G$ for $A$ and $cGA^\top$ for $B$. At $B=0$, the initial gradient of $A$ is zero while the gradient of $B$ can be nonzero.
 
 ### Q543. Both factors zero: what happens?
 
@@ -126,9 +140,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Scenario / numerical.** 32*4*8*(2048+2048)=4,194,304 trainable weights.
 
+One projection uses $8(2048+2048)=32{,}768$ parameters. Four per layer over 32 layers give $128\times32{,}768=4{,}194{,}304$. Real GQA checkpoints can have narrower K and V projections, so total the actual matrix shapes.
+
 ### Q554. Why target q_proj hits nothing?
 
 **Debugging / analysis.** Model uses different module names or fused QKV; inspect and validate trainable count explicitly.
+
+A checkpoint can fuse Q, K and V into one module or use a different name. List the actual module names and weight shapes, then inspect which matrices received adapters and how many parameters are trainable. Run a backward pass on supervised tokens and confirm the intended adapters receive a signal.
 
 ### Q555. Attention-only vs all linear targets?
 
@@ -424,11 +442,11 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q621. What is rsLoRA, and why does it matter?
 
-**Fundamental.** Rank-stabilized LoRA uses scale commonly alpha/sqrt(r) to mitigate rank-dependent update shrinkage.
+**Fundamental.** Rank-stabilized LoRA commonly uses $\alpha/\sqrt r$ to mitigate rank-dependent update shrinkage.
 
 ### Q622. How does rsLoRA work in practice?
 
-**Mechanism.** Compare standard alpha/r to alpha/sqrt(r); other settings same for calculation, retune actual optimization.
+**Mechanism.** Compare the standard scale $\alpha/r$ with the rank-stabilized scale $\alpha/\sqrt r$. Hold other inputs fixed for a numerical comparison and retune optimization as needed.
 
 ### Q623. r64,alpha16: standard vs rs scale?
 
@@ -664,17 +682,17 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: LoRA rank, scaling and deployment
 
-Let W₀∈R^(d_out×d_in), A∈R^(r×d_in), B∈R^(d_out×r). The forward is y=(W₀+(α/r)BA)x. LoRA trains r(d_in+d_out) parameters rather than d_in·d_out. For a square 4096 projection and r=16, this is 131,072 versus 16,777,216 weights, or 0.78125%. This does NOT measure training memory; activations, base weights, optimizer states and workspace must also fit.
+Let $W_0\in\mathbb R^{d_{\mathrm{out}}\times d_{\mathrm{in}}}$, $A\in\mathbb R^{r\times d_{\mathrm{in}}}$ and $B\in\mathbb R^{d_{\mathrm{out}}\times r}$. The forward pass is $y=(W_0+(\alpha/r)BA)x$. The adapter has $r(d_{\mathrm{in}}+d_{\mathrm{out}})$ parameters. For a $4096\times4096$ projection and $r=16$, this is $131{,}072$ adapter parameters compared with $16{,}777{,}216$ entries in the original matrix.
 
-For G=∂L/∂W_eff, ∂L/∂B=(α/r)GAᵀ and ∂L/∂A=(α/r)BᵀG. With B=0 initially, A's first gradient is zero while B may learn. Different LoRA variants can use different scaling.
+For $G=\partial\mathcal L/\partial W_{\mathrm{eff}}$, $\partial\mathcal L/\partial B=(\alpha/r)GA^\top$ and $\partial\mathcal L/\partial A=(\alpha/r)B^\top G$. If $B=0$ initially, the initial gradient of $A$ is zero while $B$ may learn. LoRA variants can use different scales.
 
 ```mermaid
 flowchart LR
- X[Input] --> W[Frozen W0]
- X --> A[Trainable A]
- A --> B[Trainable B]
- B --> S[Multiply alpha/r]
- W --> Y[Sum output]
+ X["Input"] --> W["Frozen W0"]
+ X --> A["Trainable A"]
+ A --> B["Trainable B"]
+ B --> S["Multiply alpha/r"]
+ W --> Y["Sum output"]
  S --> Y
 ```
 

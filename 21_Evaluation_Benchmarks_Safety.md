@@ -12,9 +12,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** Evaluate exact checkpoint with frozen prompt template, scoring, decode and data; record model/hardware revisions.
 
+Keep the examples, tool access, timeout, generation settings and metric identical when comparing candidates. Evaluate the production incumbent and an untuned model as appropriate. Record target-task quality alongside safety, general capability, latency and cost; an improvement on one metric can hide an unacceptable regression elsewhere. Investigate errors by domain, difficulty and user-relevant slice.
+
 ### Q1353. SFT gains 5 points from unknown baseline: credible?
 
 **Scenario / numerical.** Not enough; measure incumbent under same tasks and settings, report paired differences and uncertainty.
+
+If 100 independent cases contain 20 where only the candidate succeeds and 8 where only the baseline succeeds, the candidate gains 12 percentage points on those cases. Use a paired bootstrap or another appropriate paired analysis to quantify uncertainty. If examples share a customer or document, resample independent groups rather than treating correlated rows as independent. The observed difference alone does not establish significance or business value.
 
 ### Q1354. Why comparing different benchmarks invalid?
 
@@ -34,13 +38,19 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** Train for fit, validation for tuning and test for final release; group split semantically related examples.
 
+Split before synthetic augmentation or paraphrasing, and group records sharing a customer, source document, repository or other leakage path. Validation informs model and hyperparameter choices; repeated selection on the final test turns it into another validation set. After such use, obtain a fresh independent test for a credible final estimate. Public benchmark contamination can also make apparent generalization overly optimistic.
+
 ### Q1358. You tuned beta after test results: what happened?
 
 **Scenario / numerical.** Test became validation; use fresh untouched test for final claims.
 
+Using test scores to select beta makes the reported result conditional on that selection. Use a development set for the sweep and a fresh untouched evaluation set for the final claim. Split by source or customer if many examples share information.
+
 ### Q1359. Why public benchmark leakage hard?
 
 **Debugging / analysis.** Pretraining exposure unknown and paraphrases difficult to detect; use fresh private tasks and disclose.
+
+Pretraining sources and synthetic generators may have encountered public questions, answers or paraphrases. String deduplication catches exact matches and some near copies but cannot establish the absence of semantic contamination. Use source- or time-held-out evaluations alongside public benchmarks and disclose known overlap.
 
 ### Q1360. How prevent iterative eval overfit?
 
@@ -63,6 +73,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q1364. Why average changes when workload mix changes?
 
 **Debugging / analysis.** Different slice weights; compare standardized and operational distributions separately.
+
+At 60% accuracy on hard queries and 90% on easy ones, a 50/50 mixture scores 75%. A mixture with 20% hard and 80% easy scores 84%, with no change in either slice. Compare on fixed reference weights as well as live traffic.
 
 ### Q1365. How define slices before experiments?
 
@@ -120,7 +132,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1377. How does precision recall F1 work in practice?
 
-**Mechanism.** P=TP/(TP+FP); R=TP/(TP+FN); F1=2TP/(2TP+FP+FN).
+**Mechanism.** $P=\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$, $R=\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$ and $F_1=2\mathrm{TP}/(2\mathrm{TP}+\mathrm{FP}+\mathrm{FN})$. State the averaging and zero-denominator conventions.
 
 ### Q1378. TP60,FP15,FN40: compute?
 
@@ -164,11 +176,11 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1387. How does perplexity and token likelihood work in practice?
 
-**Mechanism.** PPL=exp(sum NLL/valid tokens); compare same tokenizer and data or bytes-adjusted normalization.
+**Mechanism.** For $N$ valid tokens with target probabilities $p_t$, $\operatorname{PPL}=\exp(-N^{-1}\sum_t\log p_t)$. Hold tokenizer and data fixed for a token-level comparison, or use a common unit such as bits per byte.
 
 ### Q1388. NLL mean1.5: perplexity?
 
-**Scenario / numerical.** e^1.5≈4.48169; not probability or percentage.
+**Scenario / numerical.** Perplexity is $e^{1.5}\approx4.48169$.
 
 ### Q1389. Why PPL comparison across tokenizer misleading?
 
@@ -186,7 +198,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1392. How does pass-at-k estimator work in practice?
 
-**Mechanism.** pass@k=1-C(n-c,k)/C(n,k), k≤n; aggregate per problem; report sampler/budget.
+**Mechanism.** With $c$ successful samples out of $n$, the estimator is $\widehat{\operatorname{pass@}k}=1-\dfrac{\binom{n-c}{k}}{\binom{n}{k}}$ for $1\le k\le n$. Aggregate per problem and report sampling settings.
 
 ### Q1393. n=5,c=2,k=2: pass@2?
 
@@ -362,7 +374,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1432. How does Brier score work in practice?
 
-**Mechanism.** Brier=mean((p-y)^2), lower better; multiclass generalization sums class errors.
+**Mechanism.** For binary outcomes, $\operatorname{Brier}=\frac{1}{N}\sum_i(p_i-y_i)^2$. A multiclass version sums squared errors across classes. Lower scores are better.
 
 ### Q1433. p=.8,y=1 and p=.7,y=0: mean?
 
@@ -384,7 +396,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1437. How does expected calibration error work in practice?
 
-**Mechanism.** ECE=sum_b(n_b/N)*abs(acc_b-conf_b); choice of binning affects estimate.
+**Mechanism.** $\operatorname{ECE}=\sum_b\frac{n_b}{N}\left\lvert\operatorname{acc}(b)-\operatorname{conf}(b)\right\rvert$. Bin definitions and sample counts affect the estimate.
 
 ### Q1438. Two equal bins gaps .1 and .3: ECE?
 
@@ -494,11 +506,11 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1462. How does confidence interval for accuracy work in practice?
 
-**Mechanism.** SE≈sqrt(p(1-p)/n); use Wilson/bootstrap or appropriate clustered methods for rigorous intervals.
+**Mechanism.** For independent binary outcomes, $\operatorname{SE}(\widehat p)\approx\sqrt{\widehat p(1-\widehat p)/n}$. Use Wilson, bootstrap or appropriate clustered methods for the evaluation design.
 
 ### Q1463. p=.8,n400: SE and rough 95% halfwidth?
 
-**Scenario / numerical.** sqrt(.16/400)=.02; 1.96*.02=.0392.
+**Scenario / numerical.** The standard error is $\sqrt{0.16/400}=0.02$, giving a normal-approximation margin of $1.96(0.02)=0.0392$.
 
 ### Q1464. Why repeated paraphrases invalidate nominal CI?
 
@@ -664,17 +676,17 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: paired evaluation and uncertainty
 
-Accuracy = correct/N. For a classifier, precision=TP/(TP+FP), recall=TP/(TP+FN), F1=2PR/(P+R). For paired model comparison, compare each example's improvement d_i = score_B(i)−score_A(i), and bootstrap paired indices. A confidence interval is not a guarantee against test contamination or judge bias.
+Accuracy is $\mathrm{correct}/N$. For binary classification, $P=\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$, $R=\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$, and $F_1=2PR/(P+R)$. For a paired model comparison, form $d_i=\operatorname{score}_B(i)-\operatorname{score}_A(i)$ and bootstrap paired units. Audit data leakage and judge bias separately.
 
 ```mermaid
-flowchart LR
- A[Held-out tasks] --> B[Baseline outputs]
- A --> C[Candidate outputs]
- B --> D[Blind scoring]
+flowchart TD
+ A["Held-out tasks"] --> B["Baseline outputs"]
+ A --> C["Candidate outputs"]
+ B --> D["Blind scoring"]
  C --> D
- D --> E[Paired differences by cohort]
- E --> F[Uncertainty and gates]
- F --> G[Promote or iterate]
+ D --> E["Paired differences by cohort"]
+ E --> F["Uncertainty and gates"]
+ F --> G["Promote or iterate"]
 ```
 
 ```python

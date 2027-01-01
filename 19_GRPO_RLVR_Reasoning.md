@@ -8,9 +8,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Fundamental.** GRPO estimates relative advantages among sampled responses to the same prompt, avoiding a separate learned critic in its standard formulation.
 
+The group supplies a prompt-specific baseline: responses scoring above their peers receive positive relative advantage and lower-scoring responses negative advantage. This is especially attractive where outcomes can be checked automatically, such as a verified mathematical answer or code tests. It avoids critic training, but it does not avoid generating, scoring and storing several responses per prompt.
+
 ### Q1102. How does group relative policy optimization work in practice?
 
 **Mechanism.** Sample G responses, compute reward statistics per group, normalize and optimize masked clipped policy objective; optional reference KL.
+
+A common illustration is $A_i=(r_i-\bar r)/(\operatorname{std}(r)+\epsilon)$, then apply those advantages to the generated response tokens in a policy objective. Implementations differ in standard-deviation convention, loss aggregation, clipping and KL handling, so inspect the actual trainer. For rewards [2,0,2,0], the population mean is 1 and standard deviation is 1, producing [1,-1,1,-1] before epsilon.
 
 ### Q1103. Rewards [2,0,2,0], population std?
 
@@ -20,9 +24,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Debugging / analysis.** Centered reward zero, so relative advantages zero; other terms may still contribute.
 
+Both all-correct and all-incorrect groups can have this problem. Investigate task difficulty, reward parsing, rollout diversity and whether the verifier is too coarse. A larger group can increase the chance of mixed outcomes but costs more generation and may not help if all samples share the same systematic failure. A configured KL regularizer can still produce gradients even when the reward-derived advantages are zero.
+
 ### Q1105. When choose GRPO vs PPO?
 
 **Advanced design.** Reliable prompt-level rewards and enough diverse samples; avoids critic memory but rollout group cost increases.
+
+GRPO is attractive when several responses to one prompt can be scored reliably and mixed outcomes occur often enough. PPO offers a learned state-value baseline, which may be valuable for longer trajectories or sparse comparisons. Compare wall-clock compute spent generating each batch, memory for the critic and result quality against the same independent verifier.
 
 ## 02. group size and sample diversity
 
@@ -32,15 +40,19 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1107. How does group size and sample diversity work in practice?
 
-**Mechanism.** For independent binary success p, chance mixed group=1-p^G-(1-p)^G; actual samples may correlate.
+**Mechanism.** With $G$ independent binary outcomes and success probability $p$, the chance of seeing both outcomes is $1-p^G-(1-p)^G$. Actual sampled completions may be correlated.
 
 ### Q1108. p=.5,G4: chance nonconstant group?
 
 **Scenario / numerical.** 1-2*(.5)^4=.875 under independence.
 
+At $p=0.5$ and $G=4$, there are 16 equally likely ordered binary outcomes under independence. Two outcomes are constant, so $14/16=87.5\%$ are mixed. Estimate the observed rate by prompt difficulty because actual rollouts can share failure modes.
+
 ### Q1109. Why bigger group still all fail?
 
 **Debugging / analysis.** Prompt too difficult, correlated decoding or reward bug; improve SFT warm start, curriculum and verifier.
+
+Check raw model answers and individual reward components. If known-good answers are scored zero, debug the verifier. If all outputs are genuinely wrong, test an SFT warm start or curriculum with solvable prompts. More samples offer limited benefit if the policy repeats the same failure.
 
 ### Q1110. How allocate generation budget?
 
@@ -54,7 +66,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1112. How does reward standardization in GRPO work in practice?
 
-**Mechanism.** A_i=(r_i-mean)/(std+eps); population/sample convention and normalization variants differ.
+**Mechanism.** A common group advantage is $A_i=(r_i-\overline r)/(\operatorname{std}(r)+\epsilon)$. Check the chosen sample or population standard deviation and the trainer's normalization variant.
 
 ### Q1113. Rewards [0,1,2], population std√(2/3): advantages?
 
@@ -318,7 +330,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1172. How does best-of-N inference work in practice?
 
-**Mechanism.** Ideal independent probability at least one success=1-(1-p)^N; actual selection reliability matters.
+**Mechanism.** With $N$ independent attempts and success probability $p$, at least one succeeds with probability $1-(1-p)^N$. Final selected-answer accuracy also depends on the reliability of the selector.
 
 ### Q1173. p=.3,N4, ideal best success?
 
@@ -444,16 +456,22 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: grouped advantages and verified rewards
 
-Original GRPO uses a group of completions from the same prompt and a policy-ratio surrogate with a group-relative reward advantage. A common normalization is A_i=(r_i−mean(r))/(std(r)+ε). Group standardization, token/sequence reduction, KL choice and clipping differ among algorithmic variants; label the exact recipe in an experiment.
+GRPO generates a group of completions for each prompt and uses their rewards to estimate relative advantages. A common normalization is
+
+$$
+A_i=\frac{r_i-\overline r}{\operatorname{std}(r)+\epsilon}.
+$$
+
+Group standardization, token or sequence reduction, KL and clipping can differ across implementations. Record the exact training objective in an experiment.
 
 ```mermaid
 flowchart LR
- A[Prompt] --> B[Sample K responses]
- B --> C[Independent verifier]
- C --> D[Within-prompt reward group]
- D --> E[Normalized advantages]
- E --> F[Clipped policy objective and optional KL]
- F --> G[New policy]
+ A["Prompt"] --> B["Sample K responses"]
+ B --> C["Independent verifier"]
+ C --> D["Within-prompt reward group"]
+ D --> E["Normalized advantages"]
+ E --> F["Clipped policy objective and optional KL"]
+ F --> G["New policy"]
 ```
 
 **Worked calculation.** Rewards (1,1,0,0) have mean .5 and population standard deviation .5; advantages (+1,+1,−1,−1) before epsilon. A group of all equal rewards has centered rewards zero, hence no relative reward signal (other terms may still contribute).

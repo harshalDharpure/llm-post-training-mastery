@@ -8,17 +8,25 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Fundamental.** RLHF aligns a pretrained or instruction model with preferences using a learned reward and policy optimization.
 
+In a common implementation, human-written examples first teach the policy to answer. Annotators then compare multiple responses to the same prompt, a reward model learns to predict those preferences, and an RL algorithm improves the policy using that model as a proxy. Alignment is with the collected preferences and rubric, not a guarantee of truth, safety or agreement among all people.
+
 ### Q752. How does human-feedback alignment work in practice?
 
 **Mechanism.** Collect demonstrations and comparisons, train reward model, sample policy responses, optimize reward under reference regularization, evaluate independently.
+
+Concretely, keep an SFT checkpoint as a frozen reference, sample responses, train the reward model with held-out preference comparisons, then use fresh policy rollouts for PPO. Typical PPO systems also train a critic. Monitor independent human preference, factual accuracy, safety, reward, length and KL to the reference. If reward improves while independent quality falls, investigate reward hacking and distribution shift before continuing optimization.
 
 ### Q753. Why SFT baseline before RLHF?
 
 **Scenario / numerical.** It establishes useful behavior and reduces rollout difficulty; already instruction-tuned bases may skip custom SFT.
 
+SFT establishes the response format and task basics so rollout samples are more useful and less expensive to score. It can also supply a stable reference checkpoint. Compare the pretrained or already instruction-tuned starting model with a small SFT baseline on the same held-out prompts before deciding whether custom SFT is needed.
+
 ### Q754. Why human preferences fail to improve truth?
 
 **Debugging / analysis.** Annotators may reward fluency or agreement; rubric, fact verification and independent correctness evaluation needed.
+
+Annotators can prefer fluent or agreeable answers containing incorrect claims. Include evidence support in the rubric and check factual accuracy independently. Stratify preference accuracy by length and correctness to see whether the reward model recognizes quality or mainly style.
 
 ### Q755. When use RLHF over DPO?
 
@@ -32,15 +40,21 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q757. How does Bradley-Terry preference model work in practice?
 
-**Mechanism.** P(w>l)=sigmoid(r_w-r_l); train -log sigmoid difference using stable logsigmoid.
+**Mechanism.** Bradley–Terry gives $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$. Minimize $-\log\sigma(r_w-r_l)$ with a numerically stable log-sigmoid.
+
+The model is trained so the chosen response has a higher score than the rejected response for the same prompt. For rewards 3 and 1, the difference is 2, preference probability is $1/(1+e^{-2})\approx0.8808$, and loss is $-\ln(0.8808)\approx0.1269$. Adding the same constant to both scores changes nothing, so absolute reward levels are not identifiable from pairwise comparisons alone. Use stable log-sigmoid arithmetic and check held-out comparisons by task and length.
 
 ### Q758. Rewards 3 and1: probability and loss?
 
 **Scenario / numerical.** sigmoid2=.880797, negative log=.126928 nats.
 
+The difference is $3-1=2$, so the predicted chosen probability is $\sigma(2)=1/(1+e^{-2})\approx0.8808$. The loss is $-\ln(0.8808)\approx0.1269$ nats. Interchanging chosen and rejected gives the negative margin and a loss of about 2.1269 nats.
+
 ### Q759. Why reward shift unidentifiable?
 
 **Debugging / analysis.** Adding same prompt-specific constant cancels difference; only relative scores constrained.
+
+Adding a shared offset leaves pairwise differences unchanged. Scaling scores changes their differences and the strength of policy incentives relative to a KL penalty. Track reward calibration and normalization when comparing experiments.
 
 ### Q760. Why pairwise rather than absolute scores?
 
@@ -76,7 +90,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q767. How does pairwise reward loss work in practice?
 
-**Mechanism.** L=softplus(-(r_w-r_l)); derivative wrt margin=-sigmoid(-margin).
+**Mechanism.** With margin $m=r_w-r_l$, the loss is $\operatorname{softplus}(-m)$. Its margin derivative is $-\sigma(-m)$.
 
 ### Q768. At margin0, loss and derivative?
 
@@ -230,7 +244,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q802. How does KL-regularized objective work in practice?
 
-**Mechanism.** J=E_pi[r]-beta KL(pi∥ref); beta positive. Define sequence/token normalization and direction.
+**Mechanism.** For fixed $x$, maximize $J(\pi)=\mathbb E_{y\sim\pi}[r(x,y)]-\beta D_{\mathrm{KL}}(\pi(\cdot\mid x)\Vert\pi_{\mathrm{ref}}(\cdot\mid x))$ with $\beta>0$. Specify whether implementation metrics use sequence sums or per-token averages.
 
 ### Q803. Reward2, KL.4, beta.5: objective?
 
@@ -274,11 +288,11 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q812. How does token-level KL estimator work in practice?
 
-**Mechanism.** For a~pi, E[log pi(a)-log ref(a)]=KL(pi∥ref); sum across response defines sequence log ratio.
+**Mechanism.** For $a\sim\pi$, the expectation $\mathbb E_{a\sim\pi}[\log\pi(a)-\log\pi_{\mathrm{ref}}(a)]$ equals $D_{\mathrm{KL}}(\pi\Vert\pi_{\mathrm{ref}})$. In a causal sequence, sum the selected token log-ratios to obtain the sequence log-ratio.
 
 ### Q813. At one token pi=.2, ref=.5: sampled log ratio?
 
-**Scenario / numerical.** ln(.4)=-.9163; not contradiction of nonnegative expectation.
+**Scenario / numerical.** A sampled ratio of $0.4$ gives $\ln(0.4)\approx-0.9163$. An individual observation can be negative while the expected KL remains nonnegative.
 
 ### Q814. Why KL seemingly negative across many tokens?
 
@@ -554,22 +568,24 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: reward modeling and the reference policy
 
-Bradley–Terry preference modeling uses P(y_w≻y_l|x)=σ(r_w−r_l). The loss is softplus(−(r_w−r_l)). Adding the same constant to both scores leaves pair probabilities unchanged. Training preference accuracy alone does not prove reward calibration or robustness.
+Bradley–Terry modeling uses $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$. Its loss is $\operatorname{softplus}(-(r_w-r_l))$. Adding the same constant to both scores leaves comparisons unchanged. Use independent checks for calibration and robustness.
 
 A common KL-regularized RL objective is
 
-$$J(\pi)=\mathbb E_{x,y\sim\pi}[r(x,y)]-\beta\mathbb E_x[D_{KL}(\pi(\cdot\mid x)\Vert\pi_{ref}(\cdot\mid x))].$$
+$$
+J(\pi)=\mathbb E_{x,y\sim\pi}[r(x,y)]-\beta\mathbb E_x[D_{KL}(\pi(\cdot\mid x)\Vert\pi_{ref}(\cdot\mid x))].
+$$
 
-The reference limits drift but is not a guarantee against bad behavior. For a fixed reward and full-support reference, the ideal unconstrained sequence distribution is proportional to π_ref(y|x)·exp(r(x,y)/β).
+The reference anchors policy drift. With fixed reward and a reference that has full support, the ideal unconstrained sequence distribution is $\pi^\star(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)\exp(r(x,y)/\beta)$.
 
 ```mermaid
 flowchart LR
- A[Prompts and candidates] --> B[Comparative labels]
- B --> C[Reward model]
- C --> D[Score policy rollouts]
- E[Frozen reference] --> D
- D --> F[KL regularized update]
- F --> G[Independent human or verifier eval]
+ A["Prompts and candidates"] --> B["Comparative labels"]
+ B --> C["Reward model"]
+ C --> D["Score policy rollouts"]
+ E["Frozen reference"] -->|"KL penalty"| F
+ D --> F["KL regularized update"]
+ F --> G["Independent human or verifier eval"]
 ```
 
 ```python

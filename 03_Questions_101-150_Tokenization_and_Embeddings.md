@@ -3,23 +3,30 @@
 
 ## Q101. ★ What is tokenization?
 Converts Unicode text to discrete units then numerical vocabulary IDs; model looks up vectors. It affects sequence length, compute, KV storage, multilingual capability and correct alignment of SFT/DPO labels.
+
+For example, the same domain-specific identifier might become one token under one tokenizer and several under another. More tokens increase context use and usually training/inference work. Token IDs are arbitrary indices: an ID of 100 is not semantically closer to 101 than to 1000. Always use the tokenizer and special-token configuration associated with the checkpoint; an incompatible mapping changes the model's input.
+
 ```mermaid
 flowchart LR
- A[Raw text] --> B[Normalization and splitting]
- B --> C[Subword encoding]
- C --> D[Token IDs]
- D --> E[Embedding lookup]
- E --> F[Transformer]
+ A["Raw text"] --> B["Normalization and splitting"]
+ B --> C["Subword encoding"]
+ C --> D["Token IDs"]
+ D --> E["Embedding lookup"]
+ E --> F["Transformer"]
 ```
 
 ## Q102. Types?
 Word-level: vocabulary explosion/OOV; character-level: long sequences; subwords: balance; byte-level: 256 possible byte values, often long; byte-level BPE: merges frequent bytes. Modern LLMs commonly use subwords with byte coverage.
+
+An out-of-vocabulary word-level tokenizer may need an unknown token for a new product name. Subword systems can construct many new words from pieces, while byte-level coverage can encode arbitrary UTF-8 bytes. Coverage does not mean equal efficiency: a language or notation may still need many tokens per character or word. Measure token counts on representative data rather than assuming one language always tokenizes efficiently.
 
 ## Q103. Why not whole words?
 New names, code identifiers, complex morphology and domain terms are open-ended. Subwords reuse components instead of requiring a vocabulary entry for every word. Larger vocabulary trades compression for output and embedding cost.
 
 ## Q104. ★ Token, ID, vocabulary and embedding?
 Token is a text unit, ID is an arbitrary integer, vocabulary maps units to IDs, embedding is a learned real vector. Neighboring IDs need not be semantically similar. Contextual hidden states evolve after the input embedding.
+
+If the embedding matrix has shape vocabulary-size × hidden-size, an input ID selects one row. The same token begins with the same learned embedding, but its final hidden state can differ by surrounding context and position. For 32,000 vocabulary entries and 4,096 dimensions, the input embedding table has 131,072,000 parameters, excluding any separately allocated output head.
 
 ## Q105. ★ Fertility?
 Average tokens/word. 1500 tokens from 1000 words →1.5. Higher fertility generally consumes more context and computation for same text. For languages without clear whitespace boundaries also use bytes/token, characters/token and task-equivalent examples.
@@ -96,12 +103,14 @@ For ab+cd with .1×.2=.02; a+bcd .08×.12=.0096; abcd .03 wins. Viterbi/dynamic 
 Framework implementing BPE/Unigram, often operating on raw sentences and representing spaces as ▁. Can support scripts lacking conventional word splits. Not a distinct segmentation algorithm by itself.
 
 ## Q120. ★ Compare algorithms.
+
 | Model | Build | Encoding |
 |---|---|---|
 | BPE | merge pairs | learned ranks |
 | WordPiece | likelihood-inspired | longest match |
 | Unigram | prune candidate vocab | best probabilistic path/sample |
 | SentencePiece | framework | algorithm dependent |
+
 Keep pretrained tokenizer in ordinary SFT; replacing it requires significant adaptation.
 
 ## Q121. ★ Vocabulary size and model?
@@ -120,16 +129,17 @@ Input lookup contributes gradients only to accessed rows, accumulated across occ
 
 ## Q124. ★ Static vs contextual?
 'bank' may have same initial embedding in river and finance contexts; attention and MLPs produce different contextual hidden states. Static lookup alone isn't a sentence-level retrieval embedding.
+
 ```mermaid
 flowchart LR
- A[Bank token] --> B[River context]
- A --> C[Financial context]
- B --> D[Contextual state A]
- C --> E[Contextual state B]
+ A["Bank token"] --> B["River context"]
+ A --> C["Financial context"]
+ B --> D["Contextual state A"]
+ C --> E["Contextual state B"]
 ```
 
 ## Q125. ★ Cosine similarity?
-$a^Tb/(||a||||b||)$; 0°=1, 90°=0, 180°=-1. Raw token embeddings not necessarily trained for semantic retrieval. Normalize and use appropriate pooling/model.
+Cosine similarity is $\dfrac{a^\top b}{\lVert a\rVert_2\lVert b\rVert_2}$ for nonzero vectors. Two vectors separated by $0^\circ$, $90^\circ$ or $180^\circ$ have similarity $1$, $0$ or $-1$, respectively. Use a model and pooling strategy trained for semantic retrieval where possible.
 
 ## Q126. Anisotropy?
 Embeddings concentrate in preferred directions, producing high pairwise similarity even for unrelated items. Diagnose using covariance spectrum/cosine distribution; consider centering, whitening or contrastive training. Not universally harmful.
@@ -147,10 +157,10 @@ model.save_pretrained("adapted")
 Initialize and train new rows and compatible output head; ensure PEFT doesn't freeze required rows. Token meaning is not learned simply by registering it.
 
 ## Q128. ★ Initialize new embeddings?
-Random with suitable distribution, mean of existing statistics, or average of original token decomposition E_new=ΣE_i/k. Record original segmentation before addition. Tied/untied heads need correct initialization. Train enough examples; average not equivalent to a sequence.
+Initialize a new embedding from a suitable random distribution, existing embedding statistics or the mean $\mathbf e_{\mathrm{new}}=k^{-1}\sum_{i=1}^{k}\mathbf e_i$ of its previous $k$ subword embeddings. Record the original segmentation before adding the token. Handle the input and output embeddings according to whether they share weights, then validate on examples using the new token.
 
 ## Q129. ★ Why predictions change on expansion?
-Original denominator Z=Σexp(z_i); adding K tokens gives Z'=Z+Σexp(new logits). Old probabilities change even if old logits stay fixed. New rows with large logits can steal mass; initialize conservatively and test regression.
+The original softmax denominator is $Z=\sum_i e^{z_i}$. Adding $K$ tokens changes it to $Z'=Z+\sum_{j=1}^{K}e^{z_{\mathrm{new},j}}$. Old token probabilities change even if their logits stay fixed. Initialize new rows carefully and test for regressions.
 
 ## Q130. ★ Add thousands of semiconductor tokens?
 Measure current fragmentation, bytes/token, domain cost and error patterns. Compare unchanged tokenizer vs small expansion, especially frequent symbols. Evaluate general accuracy/compatibility. Avoid arbitrary vocabulary growth with sparse supervision.
@@ -179,7 +189,7 @@ For SFT include assistant target and usually no new generation prompt. Exact API
 Different roles, spaces, BOS/EOS or prefixes create distribution shift; model may echo, continue wrong role, emit invalid tools or fail to stop. Compare exact serialized IDs and generation config.
 
 ## Q136. ★ Assistant-only masking?
-$L=-\sum_t m_t\log p(x_t|x_{<t})/\sum_t m_t$. m=1 only intended assistant response, often termination marker; prompt visible as context. Do not mask all labels.
+The token-mean loss is $\mathcal L=-\dfrac{\sum_t m_t\log p_\theta(x_t\mid x_{<t})}{\sum_t m_t}$, with at least one valid target. Set $m_t=1$ on intended assistant targets, including an end marker when appropriate. Keep the prompt visible as context.
 ```text
 Input:  [SYS  USER  QUESTION  ASSISTANT  ANSWER  EOT]
 Labels: [-100 -100  -100      -100       ANSWER  EOT]
@@ -229,7 +239,7 @@ Combine short examples to reduce padding. Lengths 3,5,4 in separate 12-token row
 ```
 
 ## Q146. ★ Cross-example leakage?
-Use block-diagonal causal mask M_ij=0 if same example and j≤i, else -∞. Reset position IDs when appropriate; resets alone may not isolate attention. Mask next-token target at cross-example boundary. Some pretraining intentionally allows cross-document context.
+Use a block-diagonal causal mask with $M_{ij}=0$ for tokens in the same example when $j\le i$, and $M_{ij}=-\infty$ otherwise. Reset position IDs where appropriate. Mask the next-token label at cross-example boundaries. Some pretraining recipes deliberately allow cross-document context.
 
 ## Q147. ★ Multilingual token efficiency?
 Underrepresented scripts often have higher fertility, consuming more context and compute per semantic passage. Measure same tasks per language, bytes/token and accuracy, not arbitrary counts. Train diverse data; use suitable tokenizer or controlled expansion.
@@ -241,17 +251,18 @@ If vocabulary and contexts align, match distributions. Different tokenizers chan
 Verify identical underlying prompt, fully serialized boundaries, conditional response log probabilities, reference consistency, EOS and asymmetric truncation. Separate prompt/completion tokenization can change boundary merges. Examine chosen/rejected length and absolute log probabilities; evaluate held-out quality.
 
 ## Q150. ★ Production tokenizer/data validation design?
+
 ```mermaid
 flowchart TD
- A[Raw data] --> B[Schema, dedup, split]
- B --> C[Versioned tokenizer and template]
- C --> D[SFT labels]
- C --> E[DPO pairs]
- C --> F[GRPO rollout masks]
- D --> G[Boundary, truncation, IDs]
+ A["Raw data"] --> B["Schema, dedup, split"]
+ B --> C["Versioned tokenizer and template"]
+ C --> D["SFT labels"]
+ C --> E["DPO pairs"]
+ C --> F["GRPO rollout masks"]
+ D --> G["Boundary, truncation, IDs"]
  E --> G
  F --> G
- G --> H[Batch tests and training]
+ G --> H["Batch tests and training"]
 ```
 Version model/tokenizer/templates; validate nonempty supervision, range, mask, termination, pair consistency, packed isolation and language coverage.
 ```python

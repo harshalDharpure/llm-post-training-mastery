@@ -32,7 +32,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q682. How does policy distribution work in practice?
 
-**Mechanism.** pi_theta(a∣s)=softmax(logits) under defined decoding distribution; sampling filters change behavior policy.
+**Mechanism.** For ordinary sampling, $\pi_\theta(a\mid s)=\operatorname{softmax}(z_\theta(s))_a$. Sampling filters such as top-k can change the action distribution actually used for rollouts.
 
 ### Q683. Logits [0,0,0]: action probabilities?
 
@@ -54,11 +54,11 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q687. How does reward versus return work in practice?
 
-**Mechanism.** G_t=sum_k gamma^k r_(t+k); for terminal-only reward and gamma1 every prior return equals terminal reward.
+**Mechanism.** Discounted return is $G_t=\sum_{k\ge0}\gamma^k r_{t+k}$. If only the terminal action earns a reward and $\gamma=1$, every earlier step has that terminal reward as its return.
 
 ### Q688. Rewards [0,0,3], gamma=.9, initial return?
 
-**Scenario / numerical.** .9²*3=2.43; final immediate reward 3.
+**Scenario / numerical.** The discounted terminal reward two steps earlier is $0.9^2\cdot3=2.43$. At the reward step it is $3$.
 
 ### Q689. Why reward scale changes optimization?
 
@@ -76,7 +76,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q692. How does value function work in practice?
 
-**Mechanism.** V_pi(s)=E[G_t∣s]; Q_pi(s,a)=E[G_t∣s,a]; critic predicts values from states.
+**Mechanism.** $V^\pi(s)=\mathbb E_\pi[G_t\mid s_t=s]$ and $Q^\pi(s,a)=\mathbb E_\pi[G_t\mid s_t=s,a_t=a]$. A state-value critic predicts the former for a given state.
 
 ### Q693. If expected return .7 and actual return1, simple advantage?
 
@@ -120,7 +120,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q702. How does temporal difference learning work in practice?
 
-**Mechanism.** delta=r+gamma V_next-V_current, V updates toward r+gamma V_next; terminal next value zero.
+**Mechanism.** The temporal-difference residual is $\delta_t=r_t+\gamma V(s_{t+1})-V(s_t)$. A value update moves $V(s_t)$ toward $r_t+\gamma V(s_{t+1})$, using zero next value at a true terminal state.
 
 ### Q703. r=.2,gamma=.9,V_next=.5,V=.6: delta?
 
@@ -142,7 +142,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q707. How does discount factor work in practice?
 
-**Mechanism.** For gamma in [0,1], delayed reward at k weighted gamma^k; episodic terminal tasks often gamma1.
+**Mechanism.** A reward delayed by $k$ steps is weighted by $\gamma^k$ for $\gamma\in[0,1]$. Some episodic tasks with terminal reward use $\gamma=1$.
 
 ### Q708. Terminal reward1 after 10 transitions, gamma=.9; weight?
 
@@ -186,7 +186,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q717. How does policy entropy work in practice?
 
-**Mechanism.** H(pi)=-sum_a pi(a)ln pi(a); finite uniform maximizes log V.
+**Mechanism.** Policy entropy is $H(\pi)=-\sum_a\pi(a)\ln\pi(a)$. For a finite action space of size $V$, the uniform policy attains the maximum $\ln V$ nats.
 
 ### Q718. Two equally likely actions entropy?
 
@@ -252,7 +252,9 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q732. How does Monte Carlo policy gradient work in practice?
 
-**Mechanism.** grad J=E[R sum_t grad log pi(a_t∣s_t)]; subtract action-independent baseline to reduce variance.
+**Mechanism.** With rollout return $R$ and no explicit parameter dependence in the reward, $
+abla_\theta J=\mathbb E[R\sum_t
+abla_\theta\log\pi_\theta(a_t\mid s_t)]$. An action-independent baseline can reduce variance.
 
 ### Q733. If reward negative, how change sampled action?
 
@@ -334,20 +336,24 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: from return to policy gradient
 
-For transition (s_t,a_t,r_t,s_(t+1)), discounted return G_t=Σ_(k≥0)γ^k r_(t+k). The Bellman expectation equation is V^π(s)=E_π[r+γV^π(s')]. The policy gradient follows from ∇p= p∇log p:
+For a transition $(s_t,a_t,r_t,s_{t+1})$, define $G_t=\sum_{k\ge0}\gamma^k r_{t+k}$. The Bellman expectation equation is $V^\pi(s)=\mathbb E_\pi[r+\gamma V^\pi(s')\mid s]$. The policy gradient follows from $
+abla p=p
+abla\log p$.
 
-$$\nabla_\theta J=\mathbb E[\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)(G_t-b(s_t))].$$
+$$
+\nabla_\theta J=\mathbb E[\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)(G_t-b(s_t))].
+$$
 
 An action-independent baseline has expectation zero in the gradient term and can reduce variance; using an action-dependent baseline without correction may introduce bias.
 
 ```mermaid
 flowchart LR
- S[Prompt or state] --> A[Sample token action]
- A --> E[Environment or next prefix]
- E --> R[Reward]
+ S["Prompt or state"] --> A["Sample token action"]
+ A --> E["Environment or next prefix"]
+ E --> R["Reward"]
  E --> S
- R --> G[Return and advantage]
- G --> U[Policy update]
+ R --> G["Return and advantage"]
+ G --> U["Policy update"]
 ```
 
 ```python
@@ -363,4 +369,6 @@ assert all(abs(a-b)<1e-12 for a,b in zip(returns,[.81,.9,1.]))
 ```
 
 For LLMs, states are prompt plus generated prefix, actions are tokens, and reward may arrive only at EOS. A correct final result is not evidence that every intermediate claim is correct. Sparse rewards require a feasible task distribution, exploratory samples and independent outcome tests.
+
+**Worked return example:** with rewards [0, 0, 1] and discount $\gamma=0.9$, the returns are [0.81, 0.9, 1]. Return is the discounted future reward observed from each step; a value function estimates its expectation, while advantage compares an action with an appropriate baseline. In language tasks $\gamma=1$ is also common; the right choice depends on the objective. For policy-gradient training, exclude prompt and padding positions from the action loss and distinguish the sampled behavior policy from any fixed reference policy.
 

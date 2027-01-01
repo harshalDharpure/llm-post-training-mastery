@@ -12,17 +12,25 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** Label failures using evidence and task criteria, quantify each class, and fix the highest-impact cause rather than tuning blindly.
 
+Use a representative held-out set and annotate whether relevant evidence was retrieved, whether the answer used it correctly, whether the requested format was followed and whether abstention was appropriate. These labels can overlap. An oracle-context test supplies the correct evidence directly: if performance improves sharply, retrieval is a likely bottleneck; if it remains poor, investigate reasoning, formatting or evidence use. This is diagnostic evidence, not proof of a single cause.
+
 ### Q1803. A model returns the correct fact in invalid JSON. Is factual tuning needed?
 
 **Scenario / numerical.** The primary problem is formatting; use schema enforcement or targeted format examples and measure semantic correctness separately.
+
+For example, if the answer contains the right price but returns prose rather than required JSON, validate against the schema and test constrained decoding or examples of valid structure. Also check that a valid JSON field contains the right price: schema validity alone does not establish factual correctness. Compare solutions on both rates and latency.
 
 ### Q1804. Why is a single aggregate accuracy number insufficient?
 
 **Debugging / analysis.** It hides error types, cohorts and tradeoffs; a targeted improvement may degrade another class.
 
+Valid JSON can improve from 85% to 99% while supported claims fall from 92% to 86%. A single score may hide a serious regression for evidence-sensitive work. Report both metrics and the examples responsible for each change, then apply predefined release gates.
+
 ### Q1805. How do you build an actionable error dashboard?
 
 **Advanced design.** Use a stable labeled eval set, multi-label error categories, slice metrics and examples linked to responsible pipeline stages.
+
+Build a stable example set and label retrieval coverage, grounded correctness, schema validity and appropriate abstention separately. Link each failure to the relevant stage and store enough representative examples to reproduce it. Compare slices over time using the same criteria so a shift in traffic mix remains visible.
 
 ## 02. Prompt baselines before fine-tuning
 
@@ -278,7 +286,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1863. If 80 of 100 queries are answered and 72 are correct, what are coverage and selective accuracy?
 
-**Scenario / numerical.** Coverage=80%; selective accuracy=72/80=90%; report both, plus failure costs.
+**Scenario / numerical.** Coverage is $80/100=80\%$ and selective accuracy is $72/80=90\%$. Report both alongside failure costs.
 
 ### Q1864. Why is asking the model if it is confident insufficient?
 
@@ -337,14 +345,14 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 Use controlled evaluation to identify whether a model needs training. Baseline no-context correctness estimates current parametric behavior; retrieved-context correctness measures the full retrieval pipeline; oracle-context correctness estimates generation with ideal evidence. Pair the three results at example level; aggregate differences alone cannot prove a causal contribution.
 
 ```mermaid
-flowchart LR
- A[Question] --> B[Retrieve authorized evidence]
- B --> C[Assemble context]
- C --> D[Generate answer]
- D --> E[Independent claim or schema checks]
- E --> F[Answer or abstain]
- E --> G[Error taxonomy]
- G --> H[Retrieval prompt or training experiment]
+flowchart TD
+ A["Question"] --> B["Retrieve authorized evidence"]
+ B --> C["Assemble context"]
+ C --> D["Generate answer"]
+ D --> E["Independent claim or schema checks"]
+ E --> F["Answer or abstain"]
+ E --> G["Error taxonomy"]
+ G --> H["Retrieval prompt or training experiment"]
 ```
 
 ```python

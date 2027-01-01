@@ -4,23 +4,30 @@
 The public course teaches optimization, compression, vLLM serving, PagedAttention/prefix caching and realistic performance and quality evaluation with GuideLLM and lm-eval. This document expands the underlying systems concepts.
 
 ## 1. Inference lifecycle
+
 ```mermaid
 flowchart TD
- A[HTTP request] --> B[Chat template and tokenizer]
- B --> C[Admission and scheduler]
- C --> D[Prefill and allocate KV blocks]
- D --> E[Decode one or more verified tokens]
- E --> F{EOS or limit?}
- F -->|No| E
- F -->|Yes| G[Release/cache blocks, return]
+ A["HTTP request"] --> B["Chat template and tokenizer"]
+ B --> C["Admission and scheduler"]
+ C --> D["Prefill and allocate KV blocks"]
+ D --> E["Decode one or more verified tokens"]
+ E --> F{"EOS or limit?"}
+ F -->|"No"| E
+ F -->|"Yes"| G["Release/cache blocks, return"]
 ```
 Prefill processes all known prompt tokens in parallel and creates KV states. Decode usually generates one token/sequence/step. Prefill often compute-intensive; low-batch decoding often bandwidth-bound. Long context decode can become KV-bandwidth dominated; large batches may change bottleneck.
 
 ## 2. KV math and worked numericals
-Standard attention KV bytes = $2L H_{kv}d_h s\sum_b T_b$.
+For full-attention layers with a common cache shape, total KV memory in bytes is
+
+$$
+M_{\mathrm{KV}}=2LH_{\mathrm{KV}}d_h\,s\sum_b T_b.
+$$
+
+Here $L$ is layer count, $H_{\mathrm{KV}}$ is the number of KV heads, $d_h$ is head dimension, $s$ is bytes per cached scalar, and $T_b$ is the number of cached tokens for sequence $b$. The factor of two accounts for keys and values.
 
 For 32 layers, 8 KV heads, head dimension128, BF16:
-2×32×8×128×2=131072 bytes/token=128 KiB.
+$2\times32\times8\times128\times2=131{,}072\,\mathrm{bytes/token}=128\,\mathrm{KiB/token}$.
 - 1 × 8192-token sequence = 1 GiB.
 - 8 × 8192 = 8 GiB.
 - 32 × 4096 = 16 GiB.
@@ -55,6 +62,7 @@ Trade-off: throughput improves, but queueing and competing prefill/decode can wo
 **Chunked prefill:** split long input into chunks and interleave decode; may reduce interference/ITL but change TTFT and throughput. Tune under realistic mixed traffic.
 
 ## 4. FlashAttention vs paging vs speculative decoding
+
 | Technique | Main objective | Mechanism |
 |---|---|---|
 | FlashAttention | Attention kernel IO | Tiling, online softmax; exact dense math |
@@ -64,14 +72,14 @@ Trade-off: throughput improves, but queueing and competing prefill/decode can wo
 | CUDA graphs / analogous graph capture | Launch overhead | Reuse captured execution on supported shapes/hardware |
 | Fused kernels | Memory traffic and launches | Combine operations |
 
-Speculative decoding: draft q proposes token, target p accepts with min(1,p/q) under standard exact sampling algorithm; on rejection sample residual proportional to max(0,p−q). Accepted tokens allow several positions per target pass. Speed depends on acceptance, draft cost and batch. Greedy verification is simpler but not identical to sampling. Target quality distribution preserved only under correct algorithm and compatible settings.
+In speculative decoding the draft samples a proposed token $x$ from $q$. The target distribution $p$ accepts it with probability $\min(1,p(x)/q(x))$ for $q(x)>0$. On rejection, sample from the normalized residual proportional to $\max(0,p-q)$. Correct implementation preserves the target sampling distribution. Speed depends on acceptance, draft cost and workload. Greedy verification uses a separate rule.
 
 ## 5. Quantization and compression
 Raw storage N×bits/8. For 7B: FP32 28 GB, BF16/FP16 14 GB, INT8/FP8 7 GB, 4-bit 3.5 GB theoretical. Extra scales, zero points, packing and runtime overhead excluded.
 
 Uniform affine quantization:
-$q=clip(round(x/s)+z,q_{min},q_{max})$; reconstruction $\hat x=s(q-z)$.
-Example signed symmetric 8-bit range -127..127, absmax 2.54 → s=.02; x=.31 rounds to 16 (assuming simple round) → .32. Error .01. Calibration and outlier handling matter.
+$q=\operatorname{clip}(round(x/s)+z,q_{min},q_{max})$; reconstruction $\hat x=s(q-z)$.
+For symmetric INT8 codes from $-127$ to $127$, an absolute maximum of $2.54$ gives $s=2.54/127=0.02$. The value $x=0.31$ gives ideal scaled code $15.5$. With ties-to-even rounding, $q=16$ and $\widehat x=0.32$, giving an absolute error of $0.01$. Calibration and outlier handling affect accuracy.
 
 | Method | Key idea |
 |---|---|
@@ -97,6 +105,7 @@ INT4 storage does not guarantee 4× faster inference. Dequantization, layout, ha
 For Intel CPU/NPU background: compare supported kernels/layouts, accelerator memory, CPU dispatch overhead, host-device transfers and synchronization. A low FLOPs model can still be bandwidth-bound. Do not infer GPU performance from theoretical arithmetic alone.
 
 ## 7. Metrics and benchmarking
+
 | Metric | Definition |
 |---|---|
 | TTFT | Request arrival to first output token (define inclusion of client/network) |
@@ -108,7 +117,7 @@ For Intel CPU/NPU background: compare supported kernels/layouts, accelerator mem
 | Goodput | Useful completed work within declared service targets |
 | P50/P95/P99 | Latency distribution percentiles |
 
-Example 200 output tokens, TTFT .4s, completion 4.38s → TPOT≈3.98/199=.020s, ~50 output tokens/s after first token. Total latency 4.38s. Concurrent throughput differs from single-sequence rate.
+For $200$ output tokens, $\mathrm{TTFT}=0.40\,\mathrm{s}$ and end-to-end latency $4.38\,\mathrm{s}$, the time per subsequent output token is $\mathrm{TPOT}=(4.38-0.40)/199=0.020\,\mathrm{s}$. That is about $50$ output tokens per second after the first token for this sequence. Report aggregate throughput separately.
 
 ### Benchmark protocol
 1. Fix checkpoint/revision, quantization/backend, max context, sampling/generation policy and hardware.
@@ -139,6 +148,7 @@ print(r.choices[0].message.content)
 A production benchmark should stream responses, timestamp first/final tokens, use a controlled async workload, record failures and actual token usage, and avoid drawing performance conclusions from one request.
 
 ## 8. Diagnostic playbook
+
 | Symptom | Diagnose | Respond |
 |---|---|---|
 | High TTFT, normal ITL | Queue, tokenization, input lengths, prefill, cold start | Prefix reuse, scheduler, prefill optimization |
@@ -165,9 +175,48 @@ A production benchmark should stream responses, timestamp first/final tokens, us
 
 **How can quantized student outperform teacher on deployment?** Smaller model and quantization reduce cost but quality must be measured. Domain specialization can preserve target accuracy.
 
-**How does long context affect prefill and decode?** Dense prefill attention O(T²); each cached decode attention step O(T) relative to context. KV grows linearly; MLP/weights add other cost.
+**How does long context affect prefill and decode?** Dense prefill attention scales as $O(T^2)$ in length, holding dimensions fixed. The attention for one new query against cached keys scales as $O(T)$, and KV storage grows linearly in $T$. Weight reads and MLPs contribute additional runtime.
 
 **Build a concurrent server:** model pool, routing, scheduler/admission, batching, KV management, streaming, request limits, observability, backpressure, tenant isolation and rollback.
+
+## 10. Detailed interview questions and worked cases
+
+### Why does inference have different prefill and decode bottlenecks?
+
+During prefill, the entire prompt is available. The model processes prompt positions in parallel, computes causal attention and stores each layer's keys and values. With a substantial prompt batch, matrix operations can achieve high utilization; long-context attention can nevertheless dominate. During ordinary autoregressive decoding, the next token depends on the token just generated, so a sequence advances sequentially. At low concurrency the model may read large weight tensors for relatively few tokens, making memory bandwidth a common bottleneck. Large batches, long contexts and accelerator characteristics can change that diagnosis; profile the actual workload.
+
+**What to measure:** TTFT includes queueing and prefill; time per output token captures subsequent decode behavior; end-to-end latency includes both and response transmission. A long prompt, high arrival rate or scheduling policy may increase TTFT even if decode is fast.
+
+### Calculate KV memory for GQA, and explain why INT4 weights do not eliminate it.
+
+For layers $L$, KV heads $H_{kv}$, head size $d_h$, cached tokens $N$ and cache bytes per value $b$, $M=2LH_{kv}d_hNb$. The 2 is for keys and values. With 32 layers, 8 KV heads, 128 dimensions, BF16 cache (2 bytes) and 4096 tokens, memory is $2\cdot32\cdot8\cdot128\cdot4096\cdot2=536{,}870{,}912$ bytes = 512 MiB. Eight independent equal sequences require about 4 GiB before overhead. Weight-only INT4 reduces model weight storage but does not automatically change KV cache precision. Account separately for the cache, runtime buffers, quantization metadata and allocator overhead.
+
+### How is PagedAttention different from FlashAttention and prefix caching?
+
+PagedAttention organizes the KV cache into logical blocks mapped to physical blocks, which allows flexible allocation and compatible prefix sharing. Its final block can still be partly unused. FlashAttention is an IO-aware attention algorithm that tiles attention computation and avoids writing the complete score matrix to high-bandwidth memory; exact dense attention still has quadratic arithmetic in sequence length. Prefix caching reuses previously computed cache blocks for compatible repeated token prefixes. These techniques address different costs and can coexist. Prefix reuse requires matching relevant token IDs, model/adapter state and cache semantics; it must respect tenant isolation.
+
+### How would you debug high p95 time to first token?
+
+Instrument request arrival, queue entry, scheduling, tokenization, prefill start/end and first output emission. Break down p95 by prompt length, arrival rate, tenant and cache hit. If most time is queueing, test admission control, capacity, batching and traffic shaping. If prefill dominates, inspect prompt length, cache reuse, kernel support and chunking. Compare at the same request distribution and quality. Increasing concurrency may raise throughput while worsening queueing, so select a point that satisfies both throughput and latency SLOs.
+
+### How do you validate a quantized model and a serving benchmark?
+
+Evaluate the exact served artifact on the same held-out quality and safety suite as the higher-precision baseline, then benchmark it on the target accelerator. Report model and engine versions, quantization format, context and output lengths, request arrival pattern, concurrency, cache settings, p50/p95/p99 TTFT and inter-token latency, throughput, errors and memory. Warm up before measurement. A 4-bit checkpoint may be smaller but slower if the hardware or kernel requires expensive conversions; do not infer speed from bit width alone. Use the current GuideLLM and lm-eval documentation for supported commands and metric definitions.
+
+
+### How would you use LLM Compressor, vLLM, GuideLLM and lm-eval in one experiment?
+
+LLM Compressor produces a compressed model artifact. Choose a weight or activation scheme supported by the intended accelerator and serving kernels. If the method needs calibration, use representative prompts outside the final test set. Save the model, tokenizer, compression recipe and versions. Load the artifact in vLLM and confirm the serving path uses the intended backend and precision.
+
+Run lm-eval for comparable model capabilities and add a task-specific test for instruction following, factuality or structured output. Then send realistic traffic to the serving endpoint using GuideLLM. Sweep offered request rates with the same workload for the original and compressed checkpoints. Record lengths, concurrency, cache settings and success metrics. Publish the quality and latency results together because a faster artifact can still fail the task.
+
+| Illustrative result at the same offered rate | BF16 weights | Compressed weights |
+|---|---:|---:|
+| Held-out task accuracy | 85% | 84% |
+| p95 TTFT | 480 ms | 390 ms |
+| Successful requests per second within every SLO | 28 | 34 |
+
+If the requirement is at least 84% accuracy and p95 TTFT below 450 ms, only the compressed candidate passes these illustrative point estimates. Before promotion, check uncertainty on the quality difference and mandatory regression slices. Goodput counts requests meeting the stated service criteria per unit time. Throughput can include completed requests that exceeded those targets.
 
 ## Sources
 [DeepLearning.AI course announcement](https://community.deeplearning.ai/t/new-course-enroll-in-fast-efficient-llm-inference-with-vllm/892601)

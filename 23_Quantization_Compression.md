@@ -10,7 +10,9 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1627. How does Symmetric affine weight quantization work in practice?
 
-**Mechanism.** For signed qmax=127, s=max(abs(w))/127 and q=clip(round(w/s),−127,127); reconstruction is s·q.
+**Mechanism.** With $q_{\max}=127$, choose $s=\max_i\lvert w_i\rvert/127$ for a nonzero tensor. Encode with $q_i=\operatorname{clip}(\operatorname{round}(w_i/s),-127,127)$ and reconstruct $\widehat w_i=sq_i$.
+
+For weights [-1.27, 0.42, 0.80], the scale is 0.01, giving integer codes [-127, 42, 80] and the same reconstructed values in this idealized example. Other values round to the nearest representable level, introducing error; values outside a chosen clipped range saturate. Handle an all-zero tensor explicitly to avoid division by zero. Per-channel or per-group scales can reduce errors when ranges vary, at the cost of scale metadata and kernel complexity.
 
 ### Q1628. What code represents 0.42 with scale 0.01?
 
@@ -19,6 +21,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q1629. Why can an outlier dramatically reduce resolution?
 
 **Debugging / analysis.** A single large magnitude sets the scale and spreads all codes over a range wider than most weights need.
+
+If most weights lie near zero but one is 100 times larger, a single scale for the entire tensor gives few representable levels to the common values. Compare smaller groups, outlier-aware methods and calibrated clipping on held-out task quality and target hardware. Lower numerical reconstruction error is useful but does not by itself guarantee better end-task accuracy or lower serving latency.
 
 ### Q1630. How would you compare clipping schemes?
 
@@ -32,7 +36,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1632. How does Asymmetric affine quantization work in practice?
 
-**Mechanism.** q=clip(round(x/s)+z), reconstructed x=s(q−z); choose z to approximately map real zero within the code range.
+**Mechanism.** For scale $s$ and zero point $z$, use $q=\operatorname{clip}(\operatorname{round}(x/s)+z,q_{\min},q_{\max})$ and reconstruct $\widehat x=s(q-z)$. The integer code $z$ corresponds to real zero when it lies within range.
 
 ### Q1633. For s=0.1 and z=10, what code represents 0.3?
 
@@ -334,15 +338,15 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: affine quantization and effective bits
 
-For signed symmetric int quantization q=clip(round(w/s),q_min,q_max), ŵ=sq. If the value is in range, ideal rounding error is at most s/2 (ties depend on rounding policy); saturation can create much larger errors. In per-group schemes each group gets its own scale. For 128 weights in groups of 32, 4-bit codes plus FP16 scales use 64+8=72 bytes or 4.5 bits per weight, ignoring padding and zero points.
+Signed symmetric integer quantization uses $q=\operatorname{clip}(\operatorname{round}(w/s),q_{\min},q_{\max})$ and $\widehat w=sq$. The ideal in-range rounding error is at most $s/2$. Saturation can cause larger errors. For $128$ weights in groups of $32$, four-bit codes take $64$ bytes and four FP16 scales take $8$ bytes. The total is $72$ bytes, or $4.5$ bits per weight before padding and zero points.
 
 ```mermaid
 flowchart LR
- A[FP weights] --> B[Representative calibration]
- B --> C[Choose scales and format]
- C --> D[Pack integer or FP codes]
- D --> E[Target kernel]
- E --> F[Quality and latency gates]
+ A["FP weights"] --> B["Representative calibration"]
+ B --> C["Choose scales and format"]
+ C --> D["Pack integer or FP codes"]
+ D --> E["Target kernel"]
+ E --> F["Quality and latency gates"]
 ```
 
 ```python

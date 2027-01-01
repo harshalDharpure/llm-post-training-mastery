@@ -8,13 +8,19 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Fundamental.** A request progresses through admission, tokenization, prefill, iterative decoding, detokenization and streaming. Each stage has distinct latency and resource costs.
 
+Prefill computes representations for prompt tokens and initializes each layer's key/value cache. Decode repeatedly samples a next token while reusing cached keys and values. The first-token latency includes queueing and prefill; time between later tokens is influenced by decode scheduling and execution. Capacity planning must account for both prompt and generated lengths and concurrent requests.
+
 ### Q1502. How does Serving request lifecycle work in practice?
 
 **Mechanism.** The scheduler selects active sequences, builds a ragged batch and invokes model execution; completed sequences release their blocks.
 
+Continuous batching allows new work to join as other sequences finish, avoiding the idle time of a fixed batch waiting for its longest response. Paged KV allocation maps logical blocks to physical blocks and reduces contiguous-allocation waste, but partially filled blocks and metadata still consume memory. Throughput depends on traffic, scheduling and hardware; batching more aggressively may increase queueing and p95 latency.
+
 ### Q1503. Where should you instrument a 3-second first-token delay?
 
 **Scenario / numerical.** Record arrival, queue entry, prefill start/end and first emitted token separately; otherwise network and model work are confounded.
+
+For instance, an illustrative 3 seconds could contain 1.8 s queueing, 0.9 s prefill and 0.3 s tokenization/network/other overhead. In that case a prefill kernel improvement cannot eliminate the queueing component. Compare p50 and p95 at realistic arrival rates, inspect prompt length and prefix-cache hit distributions, then test admission and batching changes against both throughput and latency targets.
 
 ### Q1504. Why can GPU speed improve but user latency remain unchanged?
 
@@ -32,7 +38,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1507. How does Prefill compute intensity work in practice?
 
-**Mechanism.** For dense attention, the pairwise score work scales approximately as O(L²d) per layer; FlashAttention reduces memory traffic, not that arithmetic complexity.
+**Mechanism.** With prompt length $L$ and fixed head dimension $d$, dense attention computes pairwise scores in $O(L^2d)$ arithmetic per head. FlashAttention reduces memory traffic while retaining dense arithmetic.
 
 ### Q1508. What happens when prompt length doubles from 2k to 4k?
 
@@ -64,6 +70,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Debugging / analysis.** Utilization alone does not distinguish memory stalls, communication or inefficient kernels; profile bandwidth and achieved FLOPs.
 
+A high utilization counter may indicate the accelerator is busy stalling on memory or executing inefficient kernels. Inspect achieved memory bandwidth, kernel shapes, communication, tokens per iteration and padding. Compare short and long contexts and vary concurrency to isolate the dominant resource.
+
 ### Q1515. How do you optimize decode for an edge NPU?
 
 **Advanced design.** Measure supported kernels and offload boundaries, reduce weight traffic with validated quantization, fuse operations and control context length.
@@ -76,11 +84,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1517. How does KV capacity calculation for serving work in practice?
 
-**Mechanism.** Per-token bytes = 2 × layers × KV heads × head dim × scalar bytes; multiply by active cached tokens before allocator overhead.
+**Mechanism.** The theoretical cache cost per token is $2LH_{\mathrm{KV}}d_hb$ bytes for $L$ layers, $H_{\mathrm{KV}}$ KV heads, head dimension $d_h$ and $b$ bytes per scalar. Multiply by active cached tokens and account for allocator overhead.
 
 ### Q1518. How much BF16 KV memory is needed for 32 layers, 8 KV heads, 128 dimensions and 4096 tokens?
 
 **Scenario / numerical.** Per token = 131072 bytes; total = 536870912 bytes, exactly 512 MiB for one sequence, excluding overhead.
+
+Each cached token needs $2\cdot32\cdot8\cdot128$ scalar entries for keys and values. At two bytes each, 4,096 tokens occupy 536,870,912 bytes, or 512 MiB. Sum prompt and generated tokens across independent sequences and reserve room for allocator overhead.
 
 ### Q1519. Why does a 4-bit weight model still exhaust cache?
 
@@ -89,6 +99,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q1520. How do you estimate safe concurrent sequences?
 
 **Advanced design.** Reserve weights, activations, workspaces and margin, divide remaining KV memory by realistic token-length distribution, then load-test.
+
+A 6 GiB cache budget and 512 MiB per full sequence imply space for 12 sequences before overhead. Round to the engine's allocation granularity, model the prompt-plus-output length distribution, and stress-test KV pressure, preemption and latency at realistic request arrival rates.
 
 ## 05. Paged KV block allocation
 
@@ -104,9 +116,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Scenario / numerical.** Ceiling(65/16)=5 blocks, with 15 unused slots in the final block.
 
+Use $\lceil65/16\rceil=5$. Four blocks hold 64 tokens and the fifth uses one slot, leaving 15 unused slots. The blocks can live at noncontiguous physical locations because the scheduler and kernel use a block table.
+
 ### Q1524. Why does paged caching not eliminate all wasted memory?
 
 **Debugging / analysis.** Partly filled tail blocks, reserved pages, metadata and allocation policy still incur overhead.
+
+Block paging avoids the need to reserve a maximum-sized contiguous buffer for each request. The last allocated block can still contain unused token slots, and tables and allocator state add overhead. Smaller blocks reduce tail waste but can increase lookup overhead. Benchmark supported block sizes at the same workload.
 
 ### Q1525. How do you select block size?
 
@@ -129,6 +145,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q1529. Why is a visually identical prompt missing cache hits?
 
 **Debugging / analysis.** Whitespace, template, tokenizer ids, adapter, multimodal inputs or cache namespace might differ; inspect exact token sequences.
+
+Compare actual token IDs after applying the chat template. Extra whitespace, system instructions or special tokens can break prefix identity even when displayed text looks alike. If IDs match, inspect adapter/model revision, cache eviction, block eligibility and the cache namespace.
 
 ### Q1530. How do you prevent cross-tenant prefix leakage?
 
@@ -274,7 +292,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1562. How does Speculative draft verification work in practice?
 
-**Mechanism.** For each proposed token x with target p and draft q, accept with min(1,p(x)/q(x)); at rejection sample a residual distribution to retain target sampling behavior.
+**Mechanism.** For a token $x$ proposed by draft distribution $q$, accept with probability $\min(1,p(x)/q(x))$ under the target distribution $p$. A rejection triggers sampling from the normalized residual.
 
 ### Q1563. If p(x)=0.3 and q(x)=0.6, what is the acceptance probability?
 
@@ -296,7 +314,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1567. How does Speculative residual correction work in practice?
 
-**Mechanism.** For discrete tokens, residual mass is r(x)=max(p(x)-q(x),0); divide by the sum when rejection occurs.
+**Mechanism.** Define residual mass as $r(x)=\max(p(x)-q(x),0)$. On rejection, sample from $r(x)/\sum_u r(u)$ when the total residual mass is positive.
 
 ### Q1568. For p=(0.7,0.3), q=(0.4,0.6), what does the residual sample?
 
@@ -450,7 +468,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1602. How does Tail latency under load work in practice?
 
-**Mechanism.** In a simplified single-server M/M/1 model mean time is 1/(μ−λ), illustrating sensitivity as arrival rate approaches service rate.
+**Mechanism.** In the simplified single-server M/M/1 model, mean time in the system is $1/(\mu-\lambda)$ for arrival rate $\lambda<\mu$, where $\mu$ is service rate. This illustrates why delay rises near capacity.
 
 ### Q1603. If μ=100/s and λ=90/s, what is model mean response time?
 
@@ -554,17 +572,17 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: memory sizing and serving diagnosis
 
-KV bytes per active token = 2·L·H_kv·d_head·b, where L is layer count and b bytes/scalar. For a 32-layer GQA model with 8 KV heads and head dimension 128 in BF16, the result is 131,072 bytes (128 KiB). An 8 GiB cache theoretically fits 65,536 tokens before fragmentation and metadata. With 4096 cached tokens per request, that is 16 simultaneous requests at that idealized length, not a promise of 16-user capacity.
+In a standard full-attention cache, each active token uses $2LH_{\mathrm{KV}}d_hb$ bytes. For $L=32$, $H_{\mathrm{KV}}=8$, $d_h=128$ and BF16 cache values ($b=2$), that is $131{,}072\,\mathrm{bytes}=128\,\mathrm{KiB}$. An $8\,\mathrm{GiB}$ budget fits $65{,}536$ tokens before overhead, equivalent to $16$ sequences of $4096$ cached tokens under these assumptions.
 
 ```mermaid
-flowchart LR
- A[Incoming requests] --> B[Admission and scheduling]
- B --> C[Prefill or decode batch]
- C --> D[GPU model execution]
- D --> E[Token sampler]
+flowchart TD
+ A["Incoming requests"] --> B["Admission and scheduling"]
+ B --> C["Prefill or decode batch"]
+ C --> D["GPU model execution"]
+ D --> E["Token sampler"]
  E --> B
- C <--> F[Paged KV blocks]
- E --> G[Stream to clients]
+ C <--> F["Paged KV blocks"]
+ E --> G["Stream to clients"]
 ```
 
 ```python

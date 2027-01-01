@@ -12,9 +12,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** Start with a baseline and failure taxonomy; rank hypotheses by impact, uncertainty and cost, then iterate through controlled experiments.
 
+Choose a representative use case and establish an independent benchmark, operational constraints and release gates. Compare an incumbent or base model with a retrieval baseline; inspect failures before choosing SFT, preference optimization or RL. Track dataset lineage, model revision, hyperparameters, evaluation settings and compute. Change one hypothesis at a time where feasible, and compare target gains against general and safety regressions.
+
 ### Q1878. You join HCLTech and have no existing post-training infrastructure. What are your first deliverables?
 
 **Scenario / numerical.** Establish a reproducible baseline, evaluation harness, versioned datasets, training recipe, resource budget and a short prioritized experiment backlog.
+
+For an enterprise assistant, the first deliverable could be a de-identified held-out set with expert-verified answers, retrieval citations, correctness and abstention labels. Next measure a licensed baseline with and without retrieval; estimate latency and accelerator memory under the expected workload. Use those errors to select a small LoRA SFT experiment, then consider preference or RL data only when a clear gap and reliable feedback justify them. Report confidence intervals, limitations and the next decision.
 
 ### Q1879. Why is running RL immediately a poor first experiment?
 
@@ -565,17 +569,17 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ```mermaid
 flowchart TD
- A[User need and constraints] --> B[Baseline and error taxonomy]
- B --> C[Data and SFT]
- C --> D{Preference or verified RL needed?}
- D -->|Yes| E[Controlled preference or RL run]
- D -->|No| F[Candidate evaluation]
+ A["User need and constraints"] --> B["Baseline and error taxonomy"]
+ B --> C["Data and SFT"]
+ C --> D{"Preference or verified RL needed?"}
+ D -->|"Yes"| E["Controlled preference or RL run"]
+ D -->|"No"| F["Candidate evaluation"]
  E --> F
- F --> G[Distill or compress if needed]
- G --> H[Serving benchmark]
- H --> I{All release gates met?}
- I -->|Yes| J[Canary and monitor]
- I -->|No| B
+ F --> G["Distill or compress if needed"]
+ G --> H["Serving benchmark"]
+ H --> I{"All release gates met?"}
+ I -->|"Yes"| J["Canary and monitor"]
+ I -->|"No"| B
 ```
 
 **Numerical budget.** 7B weights at 4 bits use a theoretical 3.5 GB decimal before scales and unquantized layers. KV for a hypothetical 32-layer, 8-KV-head, 128-dimensional BF16 model is 128 KiB/token. Reserve actual weight allocation, workspace, buffers and headroom; derive concurrency from the remaining cache budget and workload distribution.

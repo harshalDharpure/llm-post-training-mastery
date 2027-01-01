@@ -8,17 +8,25 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Fundamental.** DPO directly tunes policy from chosen/rejected pairs relative to fixed reference without separately fitting reward model in standard method.
 
+Each training example has the *same prompt* and two candidate responses. The label says which response is preferred under a stated rubric. DPO increases their reference-relative preference margin; it does not automatically verify that the chosen answer is factual or safe. This makes label quality and an independent evaluation set central to success.
+
 ### Q977. How does direct preference optimization objective work in practice?
 
-**Mechanism.** L=-log sigmoid(beta*((logpi_w-logpi_l)-(logref_w-logref_l))); response logprob sums conditional targets.
+**Mechanism.** Use $\mathcal L_{\mathrm{DPO}}=-\log\sigma(\beta[(\ell_{\theta,w}-\ell_{\theta,l})-(\ell_{\mathrm{ref},w}-\ell_{\mathrm{ref},l})])$. Each $\ell$ sums the conditional log probabilities of the completion tokens.
+
+For each response, teacher-force its tokens and sum their conditional log probabilities given the common prompt and earlier response tokens. Calculate the same quantities with the frozen reference. The scalar inside sigmoid compares how much more the trainable policy favors the chosen response than the reference does. Minimize the loss across pairs; prompt and padding positions should not enter the response sum.
 
 ### Q978. Policy chosen -3,rejected -5; ref -4,-4; beta .2: loss?
 
-**Scenario / numerical.** Margin2, softplus(-.4)=.513015 nats.
+**Scenario / numerical.** The unscaled margin is $2$, and $\operatorname{softplus}(-0.4)\approx0.513015$ nats.
+
+Step by step: policy gap is $-3-(-5)=2$; reference gap is $-4-(-4)=0$; the scaled margin is $0.2(2-0)=0.4$. Thus $-\ln\sigma(0.4)=\ln(1+e^{-0.4})\approx0.5130$. A negative margin gives loss above $\ln2$, indicating the policy favors the rejected answer relative to its reference more than desired.
 
 ### Q979. Why initial identical policy/reference loss .693?
 
 **Debugging / analysis.** Both relative differences cancel, sigmoid0=.5; expected baseline of standard DPO.
+
+This does not mean learning is stalled. The derivative with respect to the unscaled margin at zero is $-\beta/2$, so chosen and rejected log probabilities generally receive opposing gradient contributions. Verify matching policy/reference weights, same tokenization, correct prompt masking, no dropout differences during the reference forward pass, and nonzero trainable gradients.
 
 ### Q980. When choose DPO over PPO?
 
@@ -32,7 +40,9 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q982. How does DPO KL-regularized derivation work in practice?
 
-**Mechanism.** For fixed x, pi*=ref*exp(r/beta)/Z; rearrange r=beta log(pi*/ref)+beta log Z; pair difference cancels Z.
+**Mechanism.** For a fixed prompt $x$, $\pi^\star(y\mid x)=\pi_{\mathrm{ref}}(y\mid x)e^{r(x,y)/\beta}/Z(x)$. Rearranging gives $r(x,y)=\beta\log(\pi^\star(y\mid x)/\pi_{\mathrm{ref}}(y\mid x))+\beta\log Z(x)$. The two rewards in a comparison share the same normalizer.
+
+The first expression is the optimum of expected reward minus $\beta$ times KL divergence to the reference, for a fixed prompt under the idealized formulation. Substituting the rearranged reward difference into a Bradley–Terry likelihood produces a logistic objective involving policy and reference probabilities. This avoids separately fitting an explicit reward model in standard DPO; it does not avoid the need for reliable preference labels.
 
 ### Q983. Why partition function cancels?
 
@@ -41,6 +51,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q984. What if prompt differs between pair?
 
 **Debugging / analysis.** Cancellation and comparison assumptions fail; enforce same conditioning context.
+
+The normalization constant depends on the prompt, so two different prompts generally have different constants. Comparing their responses as if the contexts were identical invalidates the standard derivation and makes the label ambiguous. Validate that system messages, conversation history and truncation match before computing pairwise loss.
 
 ### Q985. What assumptions behind derivation?
 
@@ -54,7 +66,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q987. How does DPO preference margin work in practice?
 
-**Mechanism.** Delta=(p_w-p_l)-(r_w-r_l) with sequence logprobs; larger positive margin decreases loss.
+**Mechanism.** With policy log probabilities $p_w,p_l$ and reference log probabilities $r_w,r_l$, the margin is $\Delta=(p_w-p_l)-(r_w-r_l)$. A larger positive margin lowers the loss for $\beta>0$.
 
 ### Q988. p_w=-5,p_l=-6,ref_w=-2,ref_l=-4: margin?
 
@@ -63,6 +75,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q989. Why chosen higher probability still loss high?
 
 **Debugging / analysis.** Reference may favor chosen more strongly; DPO relative not raw comparison.
+
+For example, a policy chosen/rejected gap of 1 is positive, but a reference gap of 2 yields a DPO margin of -1. The model still prefers the chosen response in absolute terms, yet it prefers it less strongly than its reference. Monitor absolute chosen and rejected log probabilities as well as the margin: both can decrease while the relative gap improves.
 
 ### Q990. How monitor margin?
 
@@ -76,15 +90,21 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q992. How does DPO beta work in practice?
 
-**Mechanism.** Gradient wrt margin=-beta sigmoid(-beta margin); tune actual training, not simplistic monotonic interpretation.
+**Mechanism.** The margin derivative is $\partial\mathcal L/\partial\Delta=-\beta\sigma(-\beta\Delta)$. Tune beta on independent validation using reliable preference and task-quality metrics.
+
+Here margin means the unscaled difference of policy and reference gaps. At zero its derivative is $-\beta/2$; as the scaled margin becomes very positive, the gradient approaches zero. Beta also appears as the KL coefficient in the theoretical reward objective, but finite optimization, learning rate, noisy labels and model capacity interact. Select it with controlled experiments and measure both preference quality and regressions.
 
 ### Q993. Margin0, beta .1 vs .5: gradient?
 
 **Scenario / numerical.** -.05 vs -.25; loss same ln2 at zero, gradient scaling differs.
 
+When $L=-\log\sigma(\beta m)$, the derivative with respect to the unscaled margin is $-\beta\sigma(-\beta m)$. Both settings begin at $\ln2$ at zero margin but have slopes -0.05 and -0.25. Equal initial loss can hide a fivefold difference in local gradient scale.
+
 ### Q994. Why large beta not always high-quality alignment?
 
 **Debugging / analysis.** Optimization, saturation, data noise and reference tradeoff interact; test validation and drift.
+
+A stronger beta changes the margin scale and the local gradient. Easy positive margins can saturate while mislabeled or difficult pairs retain a strong signal. Observe generated answer quality and how far outputs shift from the reference. Tune beta and learning rate on validation with all other preprocessing fixed.
 
 ### Q995. How select beta?
 
@@ -100,6 +120,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** Freeze parameters, no grad; precompute reference sequence logps for static examples if versioned exactly.
 
+Cache fixed-reference scores when the model, data and processing are fixed. Store the reference revision, tokenizer, template and truncation rules with the numbers. Rescore if those settings change. Verify identical policies initially give a near-zero preference margin under deterministic scoring.
+
 ### Q998. What if reference changed mid training?
 
 **Scenario / numerical.** Objective changes; stored reference logps stale, comparison no longer consistent. Restart/recompute intentionally.
@@ -107,6 +129,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q999. Why reference scores NaN?
 
 **Debugging / analysis.** Invalid labels, empty completion, mixed precision or wrong tokenizer; inspect boundary and stable log-softmax.
+
+Check tokenizer/model compatibility, completion lengths, masks and nonfinite logits. An empty completion after truncation can generate an invalid mean if the scoring path divides by its length. Score one example in higher precision with dropout disabled as appropriate and compare gathered token log probabilities against a known-good forward pass.
 
 ### Q1000. Can use base as ref instead of SFT?
 
@@ -326,7 +350,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1049. Why odds calculations unstable near p=1?
 
-**Debugging / analysis.** log(1-p) and sequence normalization sensitive; use stable log-domain implementation.
+**Debugging / analysis.** Computing $\log(1-p)$ directly can lose precision as $p$ approaches one. Use a stable log-domain formulation and check the sequence normalization.
 
 ### Q1050. When avoid ORPO?
 
@@ -344,7 +368,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1053. Chosen avg -1,rejected -1.5,beta2,gamma.5: logit?
 
-**Scenario / numerical.** 2*.5-.5=.5; softplus(-.5)=.474077.
+**Scenario / numerical.** The scaled margin is $2(0.5)-0.5=0.5$, so $\operatorname{softplus}(-0.5)\approx0.474077$.
 
 ### Q1054. Why average logprob changes ranking?
 
@@ -428,7 +452,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1072. How does DPO gradient direction work in practice?
 
-**Mechanism.** dL/dDelta=-beta sigmoid(-beta Delta); p_w derivative same, p_l opposite; shared weights complicate actual probability changes.
+**Mechanism.** $\partial\mathcal L/\partial\Delta=-\beta\sigma(-\beta\Delta)$. The chosen policy log probability receives this derivative and the rejected log probability receives its opposite. Shared model parameters affect both likelihoods during an update.
 
 ### Q1073. At Delta0,beta .2, derivatives wrt chosen/rejected?
 
@@ -498,7 +522,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1088. Margin huge positive: gradient magnitude?
 
-**Scenario / numerical.** For beta>0, sigmoid(-beta margin) near0, so loss/gradient saturate; may indicate easy pairs.
+**Scenario / numerical.** At a large positive margin and $\beta>0$, $\sigma(-\beta\Delta)$ approaches zero, so both loss and gradient magnitude become small. Inspect whether the dataset mainly contains easy pairs.
 
 ### Q1089. Why loss spikes at sequence length changes?
 
@@ -554,22 +578,24 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: DPO derivation and sign checks
 
-Given x, chosen y_w, rejected y_l, define Δθ=logπθ(y_w|x)−logπθ(y_l|x) and Δref similarly. DPO loss is
+For prompt $x$, let $\Delta_\theta=\log\pi_\theta(y_w\mid x)-\log\pi_\theta(y_l\mid x)$ and define $\Delta_{\mathrm{ref}}$ by replacing the policy with the reference model. The DPO loss is
 
-$$L=-\log\sigma(\beta(\Delta_\theta-\Delta_{ref})).$$
+$$
+L=-\log\sigma(\beta(\Delta_\theta-\Delta_{ref})).
+$$
 
-Using the KL-regularized solution π*∝π_ref exp(r/β) gives r(x,y)=β log(π*/π_ref)+β log Z(x); the prompt-dependent log-normalizer cancels in the reward difference. Substitution into Bradley–Terry gives the DPO objective. This derivation assumes the relevant support and preference model, not arbitrary human preferences.
+The KL-regularized solution is $\pi^\star(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)e^{r(x,y)/\beta}$. Rearranging gives $r(x,y)=\beta\log(\pi^\star(y\mid x)/\pi_{\mathrm{ref}}(y\mid x))+\beta\log Z(x)$. The normalizer cancels in the difference between two answers for the same prompt. Substituting that difference into Bradley–Terry gives the DPO objective under its support and preference-model assumptions.
 
 ```mermaid
-flowchart LR
- A[One prompt; chosen and rejected] --> B[Policy sequence logprobs]
- A --> C[Frozen reference sequence logprobs]
- B --> D[Policy log ratio gap]
- C --> E[Reference gap]
- D --> F[Scaled difference]
+flowchart TD
+ A["One prompt; chosen and rejected"] --> B["Policy sequence logprobs"]
+ A --> C["Frozen reference sequence logprobs"]
+ B --> D["Policy log ratio gap"]
+ C --> E["Reference gap"]
+ D --> F["Scaled difference"]
  E --> F
- F --> G[Negative log sigmoid]
- G --> H[Policy gradient]
+ F --> G["Negative log sigmoid"]
+ G --> H["Policy gradient"]
 ```
 
 ```python

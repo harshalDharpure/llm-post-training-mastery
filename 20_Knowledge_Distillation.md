@@ -8,17 +8,25 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Fundamental.** Transfers teacher predictions, behavior or representations to train typically smaller student, not merely reducing weight precision.
 
+The teacher supplies supervision; the student learns its own parameters. Sequence-level distillation uses teacher-generated answers as supervised targets, while logit distillation matches distributions and feature distillation compares representations. Quantization instead changes numerical representation and can be applied independently. Distillation may lower deployment cost, but teacher errors can also be transferred.
+
 ### Q1202. How does teacher-student distillation work in practice?
 
 **Mechanism.** Freeze teacher, choose data and supervision, optimize student on logits/text/features, compare independent accuracy and deployment cost.
+
+For aligned vocabularies, a typical soft-target loss is $T^2D_{KL}(q_T\Vert p_T)$, optionally combined with hard-label cross-entropy, where teacher and student probabilities are computed with temperature $T$. Higher temperature exposes relative probabilities of alternative tokens; $T^2$ approximately compensates for gradient scaling. If tokenizers differ, direct index-by-index token KL is generally invalid; verified teacher text retokenized by the student is a practical alternative.
 
 ### Q1203. 70B teacher and 7B student: model-size ratio?
 
 **Scenario / numerical.** 10× parameters; inference speed/quality not guaranteed 10× because hardware and architecture matter.
 
+Raw BF16 weights would be about 140 GB for the teacher and 14 GB for the student in decimal units. Serving speed also depends on output length, cache architecture, batching and parallelism. Measure the distilled checkpoint against the teacher and a directly trained 7B baseline under the same demand.
+
 ### Q1204. Why student imitates hallucinations?
 
 **Debugging / analysis.** Teacher outputs unverified and errors copied; filter using facts, tests and expert review.
+
+For code, run generated solutions against independent tests; for factual tasks, check authoritative evidence and retain provenance. A filter may itself miss errors or bias the training set, so audit both accepted and rejected examples and preserve an untouched test set. Measure student correctness, not only agreement with the teacher: faithfully copying an incorrect teacher is still an error.
 
 ### Q1205. When distillation beneficial?
 
@@ -42,6 +50,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Debugging / analysis.** Narrow generation prompts and repeated boilerplate; diversify teachers/styles, filter and measure.
 
+Teacher outputs can carry stable surface habits such as a long preamble or repeated phrasing. Those features are rewarded by token imitation even when they add little task value. Compare verified examples with varied concise formulations, preserve meaningful reasoning and assess correctness and answer length independently.
+
 ### Q1210. When choose black-box vs logits KD?
 
 **Advanced design.** Black-box if probabilities unavailable or tokenizer mismatch; logits KD gives richer signals when compatible.
@@ -54,19 +64,25 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1212. How does soft-label logit distillation work in practice?
 
-**Mechanism.** Use teacher detached softmax(z_T/T) and student log_softmax(z_S/T), forward KL on aligned valid positions.
+**Mechanism.** Obtain detached teacher probabilities $p_T=\operatorname{softmax}(z_T/T)$ and student log probabilities $\log p_S=\operatorname{logsoftmax}(z_S/T)$. Compute forward KL on aligned valid target positions.
 
 ### Q1213. Teacher [.8,.2], student [.6,.4]: KL?
 
-**Scenario / numerical.** .8 ln(4/3)+.2 ln(.5)≈.09152 nats.
+**Scenario / numerical.** The forward KL is $0.8\ln(4/3)+0.2\ln(0.5)\approx0.09152$ nats.
+
+Forward KL is $0.8\ln(0.8/0.6)+0.2\ln(0.2/0.4)\approx0.0915$ nats. The teacher probability weights each term. If the student assigns zero probability to a positive-mass teacher event, the mathematical KL diverges. Use stable log-softmax with finite logits.
 
 ### Q1214. Why identical shapes insufficient?
 
 **Debugging / analysis.** Token IDs may represent different pieces or contexts; verify vocabulary and positions.
 
+Equal tensor shapes do not establish vocabulary or prefix alignment. Each probability component must refer to the same outcome under the same conditioning context. For incompatible tokenizers, verified answer text can supervise the student under its own tokenization.
+
 ### Q1215. When prefer combined hard/soft targets?
 
 **Advanced design.** Ground truth anchors correctness while teacher conveys alternatives; tune alpha and validate.
+
+Trusted human or executable hard labels keep the student tied to task correctness. Soft teacher targets convey relative probability across plausible alternatives. If teacher and student distributions are compatible, test hard-only, soft-only and the mixture at a fixed budget. Fit the mixture on validation because a poorly calibrated teacher can make soft targets counterproductive.
 
 ## 04. distillation temperature
 
@@ -76,15 +92,19 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1217. How does distillation temperature work in practice?
 
-**Mechanism.** p_i(T)=exp(z_i/T)/sum exp(z_j/T); high T flatter, low T sharper; teacher and student use same chosen T.
+**Mechanism.** At temperature $T$, token probability is $p_i(T)=\dfrac{e^{z_i/T}}{\sum_j e^{z_j/T}}$. A higher $T$ gives a flatter distribution. The teacher and student use the same temperature for this distillation loss.
 
 ### Q1218. Binary logits [2,0], T2: first probability?
 
-**Scenario / numerical.** sigmoid(1)=.731059, versus .880797 for T1.
+**Scenario / numerical.** $\sigma(1)\approx0.731059$ at $T=2$. The first probability at $T=1$ is $\sigma(2)\approx0.880797$.
+
+Dividing logits [2,0] by 2 gives [1,0], with first probability $e/(e+1)\approx0.7311$. At $T=1$ the probability is 0.8808. The highest-ranked token stays the same while the alternative gains more mass.
 
 ### Q1219. Why very high T loses information?
 
 **Debugging / analysis.** Approaches uniform distribution and may weaken useful distinctions; tune with data/model capacity.
+
+As $T$ grows, fixed finite logit differences become small after dividing by $T$, and softmax approaches uniform. Some relative order can remain mathematically, but useful contrasts become harder to learn from without proper scaling and precision. Sweep temperature using held-out student performance and check calibration and quality together.
 
 ### Q1220. Generation temperature vs KD temperature?
 
@@ -94,11 +114,11 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1221. What is temperature-squared scaling, and why does it matter?
 
-**Fundamental.** Conventional soft KD term multiplies by T² to compensate gradient shrinkage at high temperature.
+**Fundamental.** Classical soft-target distillation multiplies the soft KL term by $T^2$ to approximately compensate for gradient shrinkage at high temperature.
 
 ### Q1222. How does temperature-squared scaling work in practice?
 
-**Mechanism.** Gradient of unscaled forward KL wrt student logit=(p_S-p_T)/T; high-T difference about O(1/T).
+**Mechanism.** The gradient of unscaled forward KL with respect to student logit $z_{S,i}$ is $(p_{S,i}-p_{T,i})/T$. For fixed logits at large $T$, the difference between these probabilities is approximately $O(1/T)$.
 
 ### Q1223. T=4, raw soft KL .02: scaled term?
 
@@ -120,11 +140,11 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1227. How does forward KL teacher to student work in practice?
 
-**Mechanism.** KL(T∥S)=sum p_T log(p_T/p_S), nonnegative; compute stable student logsoftmax.
+**Mechanism.** Forward KL is $D_{\mathrm{KL}}(p_T\Vert p_S)=\sum_i p_{T,i}\log(p_{T,i}/p_{S,i})$. Compute student log probabilities with stable log-softmax.
 
 ### Q1228. Teacher [.5,.5], student [.9,.1]: KL?
 
-**Scenario / numerical.** .5 ln(.5/.9)+.5 ln(.5/.1)=.510826 nats.
+**Scenario / numerical.** The reverse KL in this example is $0.5\ln(0.5/0.9)+0.5\ln(0.5/0.1)\approx0.510826$ nats.
 
 ### Q1229. Why zero student mass bad?
 
@@ -142,7 +162,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1232. How does reverse KL student to teacher work in practice?
 
-**Mechanism.** KL(S∥T)=E_S[log p_S-log p_T]; on-policy student samples may need gradient estimators.
+**Mechanism.** Reverse KL is $D_{\mathrm{KL}}(p_S\Vert p_T)=\mathbb E_{i\sim p_S}[\log p_{S,i}-\log p_{T,i}]$. An on-policy implementation with sampled student outputs may need a gradient estimator.
 
 ### Q1233. Student [.9,.1], teacher [.5,.5]: reverse KL?
 
@@ -242,7 +262,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1255. When avoid attention matching?
 
-**Advanced design.** Different positional/tokenizer architectures, huge T² matrices or no measured gain.
+**Advanced design.** Architectural and tokenizer differences complicate alignment. Attention maps have $T^2$ entries per head at length $T$, so measure cost and quality before adding the loss.
 
 ## 12. relation-based distillation
 
@@ -664,18 +684,24 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: temperature-scaled knowledge distillation
 
-For teacher logits z_T and student logits z_S, use q_T=softmax(z_T/T), p_T=softmax(z_S/T). A standard objective is αT² KL(q_T||p_T)+(1−α)CE(y,softmax(z_S)). The T² factor offsets the approximate high-temperature gradient shrinkage in the conventional logits formulation. Teacher distribution is detached; KL direction and normalization must be documented.
+For teacher logits $z_{\mathrm{teacher}}$ and student logits $z_{\mathrm{student}}$, use $q_T=\operatorname{softmax}(z_{\mathrm{teacher}}/T)$ and $p_T=\operatorname{softmax}(z_{\mathrm{student}}/T)$. A common objective is
+
+$$
+\mathcal L_{\mathrm{KD}}=\alpha T^2D_{\mathrm{KL}}(q_T\Vert p_T)+(1-\alpha)\mathcal L_{\mathrm{CE}}(y,p_1).
+$$
+
+The $T^2$ factor approximately compensates for the gradient shrinkage at higher temperatures. Detach the teacher distribution and record the KL direction and reduction.
 
 ```mermaid
-flowchart LR
- A[Shared prompt and aligned labels] --> B[Frozen teacher]
- A --> C[Student]
- B --> D[Teacher distribution or verified response]
- C --> E[Student log probabilities]
- D --> F[KL or supervised loss]
+flowchart TD
+ A["Shared prompt and aligned labels"] --> B["Frozen teacher"]
+ A --> C["Student"]
+ B --> D["Teacher distribution or verified response"]
+ C --> E["Student log probabilities"]
+ D --> F["KL or supervised loss"]
  E --> F
- F --> G[Student update only]
- G --> H[Independent accuracy and cost eval]
+ F --> G["Student update only"]
+ G --> H["Independent accuracy and cost eval"]
 ```
 
 ```python

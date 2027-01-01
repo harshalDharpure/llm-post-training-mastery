@@ -8,9 +8,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Fundamental.** Expected reward derivative uses log-probability score function, enabling optimization through discrete text sampling.
 
+For a language model the state is the prompt plus generated prefix, the action is the next token, and a trajectory is a complete generated response. We cannot normally differentiate through a sampled token ID or a human preference judgment. The score-function estimator instead uses the gradient of the log probability assigned to sampled actions, weighted by an estimate of their advantage.
+
 ### Q877. How does policy gradient theorem for sequences work in practice?
 
 **Mechanism.** grad E[R]=E[R*sum_t grad log pi(a_t∣s_t)] when reward independent of theta explicitly; sample trajectories.
+
+This follows from $\nabla p=p\nabla\log p$. A positive advantage encourages the sampled action relative to the baseline; a negative advantage discourages it, though shared parameters also change probabilities of other sequences. The estimator can have high variance; a value baseline and multiple samples help. If reward depends explicitly on policy parameters, its derivative requires additional terms beyond this simplified expression.
 
 ### Q878. Why negative reward decreases sampled path probability?
 
@@ -34,6 +38,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** E_a[b(s)grad log pi(a∣s)]=b(s)grad sum pi=0; use advantage R-b.
 
+The cancellation holds for a baseline that does not depend on the sampled action at that state and whose contribution is treated appropriately in the policy gradient. A learned value function approximates expected return and is typically fitted with its own loss. An imperfect baseline can still reduce variance; it does not change the expected score-function gradient merely by subtraction under the stated assumptions.
+
 ### Q883. Reward1 and baseline.7: policy weight?
 
 **Scenario / numerical.** .3; baseline estimates typical return rather than changing preference itself.
@@ -46,6 +52,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Advanced design.** Critic generalizes state values but costs training; group relative simpler with multiple samples.
 
+A critic predicts expected return from state and can vary by token prefix. It adds training and memory costs and can introduce poor advantage estimates if miscalibrated. A prompt-group baseline estimates relative quality by generating sibling completions and scoring them. It saves critic training and trades that cost for additional samples and reliance on score diversity.
+
 ## 03. PPO rollout snapshot
 
 ### Q886. What is PPO rollout snapshot, and why does it matter?
@@ -55,6 +63,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q887. How does PPO rollout snapshot work in practice?
 
 **Mechanism.** Store old log probs before updates; don't recompute with changed actor; refresh rollouts after limited epochs.
+
+Store generated token IDs, masks and old log probabilities with the actor snapshot. Keep those old scores fixed through optimization epochs on the rollout, and recompute new scores for the same prefixes as actor weights change. A separate frozen reference can provide KL scores across many such batches.
 
 ### Q888. Actor updated 3 epochs; old policy should be?
 
@@ -76,7 +86,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q892. How does PPO probability ratio work in practice?
 
-**Mechanism.** rho=exp(new_logp-old_logp); compute in FP32; mask valid response positions.
+**Mechanism.** Compute $\rho_t=\exp(\ell_{\theta,t}-\ell_{\mathrm{old},t})$ from matched action log probabilities, using FP32 for numerical stability where appropriate. Reduce over valid generated actions.
 
 ### Q893. Old probability .2,new .3: ratio?
 
@@ -86,9 +96,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Debugging / analysis.** Extreme log diff due drift, mismatch/masks or precision; diagnose before applying clipping.
 
+The ratio is computed by exponentiating the difference between new and old log probabilities. A large positive difference can overflow in low precision. Inspect matching token IDs, masks, behavior sampling configuration and stored old log probabilities. Compute ratios with adequate precision and diagnose stale rollouts or updates that are too large using log-ratio histograms and clip statistics.
+
 ### Q895. Token vs sequence ratios?
 
 **Advanced design.** Token ratio typical PPO; sequence product can huge variance and objective differs. Follow algorithm definition.
+
+Multiplying token ratios yields the sequence ratio, so a modest discrepancy at every token compounds. A ratio of 1.05 at each of 100 tokens gives $1.05^{100}\approx131.5$. Token-level PPO instead uses ratios at individual sampled actions. The right aggregation depends on the objective, and switching between them changes its behavior.
 
 ## 05. clipped surrogate positive advantage
 
@@ -98,11 +112,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q897. How does clipped surrogate positive advantage work in practice?
 
-**Mechanism.** maximize min(rho*A,clip(rho,1-eps,1+eps)*A), A>0.
+**Mechanism.** Maximize $\min(\rho_tA_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t)$. For $A_t>0$, the surrogate gain is capped when $\rho_t>1+\epsilon$.
 
 ### Q898. A=2,rho=1.6,eps=.2: surrogate?
 
-**Scenario / numerical.** min(3.2,2.4)=2.4; objective no extra gain beyond upper clip.
+**Scenario / numerical.** The clipped surrogate is $\min(3.2,2.4)=2.4$. Increasing the ratio beyond the upper clip gives no additional gain for this positive-advantage sample.
+
+The unclipped term is $1.6(2)=3.2$. With $\epsilon=0.2$, the clipped ratio is 1.2 and gives 2.4. The minimum yields 2.4. The surrogate stops rewarding further increases for this positive-advantage sample, while the actual ratio can still exceed 1.2.
 
 ### Q899. Why ratio below lower bound still penalized for A positive?
 
@@ -124,7 +140,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q903. A=-2,rho=.4,eps=.2: objective?
 
-**Scenario / numerical.** min(-.8,-1.6)=-1.6, not -.8.
+**Scenario / numerical.** The clipped surrogate is $\min(-0.8,-1.6)=-1.6$. The negative advantage reverses the ordering of the ratio terms.
 
 ### Q904. Why negative advantage ratio above upper bound not capped?
 
@@ -164,7 +180,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q912. How does GAE temporal residual work in practice?
 
-**Mechanism.** delta_t=r_t+gamma V_next-V_t; A_t=sum_l (gamma lambda)^l delta_{t+l}.
+**Mechanism.** Form the residual $\delta_t=r_t+\gamma V(s_{t+1})-V(s_t)$ and accumulate $\widehat A_t=\sum_{\ell\ge0}(\gamma\lambda)^\ell\delta_{t+\ell}$ over the valid trajectory.
 
 ### Q913. Deltas [.1,.5], gamma1,lambda.8: initial advantage?
 
@@ -230,7 +246,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q927. How does explained variance of critic work in practice?
 
-**Mechanism.** EV=1-Var(target-prediction)/Var(target); undefined for zero target variance.
+**Mechanism.** Explained variance is $\operatorname{EV}=1-\dfrac{\operatorname{Var}(y-\widehat y)}{\operatorname{Var}(y)}$ for targets $y$ and predictions $\widehat y$. It is undefined when targets have zero variance.
 
 ### Q928. Target variance4,residual variance1: EV?
 
@@ -444,18 +460,24 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: PPO clipping and GAE
 
-For sampled action a_t, ratio ρ=π_new(a_t|s_t)/π_old(a_t|s_t)=exp(logp_new−logp_old). PPO maximizes E[min(ρA, clip(ρ,1−ε,1+ε)A)]. Do not confuse old rollout policy with the frozen KL reference. Clipping limits the surrogate incentive for certain ratio changes; it does not constrain every ratio or all KL.
+For action $a_t$ at state $s_t$, use $\rho_t=\pi_\theta(a_t\mid s_t)/\pi_{\mathrm{old}}(a_t\mid s_t)=\exp(\ell_{\theta,t}-\ell_{\mathrm{old},t})$. The clipped objective is
 
-GAE uses δ_t=r_t+γV(s_(t+1))−V(s_t), with A_t=δ_t+γλ·A_(t+1) for nonterminal steps. Distinguish EOS from a time-limit truncation and bootstrap only as the task semantics permit.
+$$
+\mathcal J_{\mathrm{clip}}=\mathbb E_t\!\left[\min\!\left(\rho_tA_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)\right].
+$$
+
+The old policy generated the rollout. The frozen reference anchors regularization and typically stays fixed across many rollouts.
+
+GAE uses $\delta_t=r_t+\gamma V(s_{t+1})-V(s_t)$ and $\widehat A_t=\delta_t+\gamma\lambda\,\widehat A_{t+1}$ at nonterminal steps. Distinguish true completion from a time-limit truncation and follow the objective's bootstrapping rule.
 
 ```mermaid
 flowchart LR
- A[Old policy rollout] --> B[Rewards and value estimates]
- B --> C[GAE advantages]
- C --> D[New policy logprobs]
- D --> E[Clipped surrogate]
- E --> F[Actor and value updates]
- F --> G[Fresh rollout]
+ A["Old policy rollout"] --> B["Rewards and value estimates"]
+ B --> C["GAE advantages"]
+ C --> D["New policy logprobs"]
+ D --> E["Clipped surrogate"]
+ E --> F["Actor and value updates"]
+ F --> G["Fresh rollout"]
 ```
 
 ```python

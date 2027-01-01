@@ -1,5 +1,9 @@
 # Verification report — Complete 2,000-question bank
 
+**Historical report:** the counts, execution results and file hashes below describe the earlier bank at the time of that verification. Subsequent edits have changed files, so the hashes are not current and these results must not be interpreted as a fresh technical audit. The bank's full answer-by-answer expansion remains in progress.
+
+Q51–100 have each received an additional explanation in the advanced Transformer chapter. Selected answers in the main post-training and inference chapters now include more worked steps. The previous structural count of 2,000 questions describes numbering. It does not measure how many answers have received the requested depth.
+
 | Check | Result |
 |---|---|
 | Total individually numbered questions | 2,000 |

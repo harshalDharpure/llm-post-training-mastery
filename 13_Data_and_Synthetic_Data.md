@@ -12,9 +12,13 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** Assign stable IDs and hashes, record version, permissions, redaction and parent/source lineage for each record.
 
+Record the source snapshot, collection date, transformation code version, label origin and allowed use. For synthetic examples, retain the generator model and prompt versions, parent document IDs, validation results and filtering decisions. A hash can detect changed content but does not prove that the data was licensed, correct or free of personal information. Keep a reproducible manifest and access controls appropriate to the source.
+
 ### Q428. A source changes later; how reproduce old training?
 
 **Scenario / numerical.** Use immutable authorized snapshot or hash/version and processing manifest; don't rely on mutable links.
+
+For example, if 100 synthetic questions derive from one document, retain their link to that parent. If the document is later withdrawn, identify the descendants and determine the required remediation. Deleting source records from a dataset does not by itself remove their influence from an already trained checkpoint; assess retraining or other remediation against the actual requirement.
 
 ### Q429. Why can't you remove a revoked source?
 
@@ -186,7 +190,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q467. How does inter-annotator agreement work in practice?
 
-**Mechanism.** Cohen kappa=(observed-chance)/(1-chance) for two categorical raters; choose suitable multi-rater metric.
+**Mechanism.** Cohen's kappa is $\kappa=(p_o-p_e)/(1-p_e)$ for two categorical raters. Here $p_o$ is observed agreement and $p_e$ is expected agreement from the raters' marginal frequencies. Choose an appropriate metric for more raters.
 
 ### Q468. Observed .8, expected .5, kappa?
 
@@ -447,14 +451,14 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 Define a data record with stable id, source/provenance, permitted use, prompt, completion, verification state, language, task family, difficulty and split. Group by underlying document or problem family before splitting so variants cannot cross train/test. A simple normalized hash detects exact matches, but semantic near-duplicates require additional methods and human review.
 
 ```mermaid
-flowchart LR
- A[Authorized source] --> B[Normalize and redact]
- B --> C[Verify answers]
- C --> D[Group and deduplicate]
- D --> E[Train and held-out splits]
- E --> F[Versioned manifest]
- F --> G[Train]
- E --> H[Independent eval]
+flowchart TD
+ A["Authorized source"] --> B["Normalize and redact"]
+ B --> C["Verify answers"]
+ C --> D["Group and deduplicate"]
+ D --> E["Train and held-out splits"]
+ E --> F["Versioned manifest"]
+ F --> G["Train"]
+ E --> H["Independent eval"]
 ```
 
 **Data math:** if domain A has sampling weight 0.3, expected samples from A in 10,000 independently sampled draws are 3,000. With 1% independently wrong labels that is about 30 wrong labels in A; correlations and nonuniform severity can make real risk larger.

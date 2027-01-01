@@ -8,14 +8,14 @@ Never start with indiscriminate fine-tuning. Define the task, desired output, ru
 
 ```mermaid
 flowchart TD
- A[Baseline on held-out examples] --> B[Classify failures]
- B --> C{What fails?}
- C -->|Unknown or changing facts| D[Retrieval or tools]
- C -->|Output format or instruction| E[Prompt or SFT]
- C -->|Preference or style| F[DPO]
- C -->|Verifiable reasoning| G[SFT or RLVR]
- C -->|Stable specialized facts| H[Memory tuning or domain adaptation]
- D --> I[Evaluate]
+ A["Baseline on held-out examples"] --> B["Classify failures"]
+ B --> C{"What fails?"}
+ C -->|"Unknown or changing facts"| D["Retrieval or tools"]
+ C -->|"Output format or instruction"| E["Prompt or SFT"]
+ C -->|"Preference or style"| F["DPO"]
+ C -->|"Verifiable reasoning"| G["SFT or RLVR"]
+ C -->|"Stable specialized facts"| H["Memory tuning or domain adaptation"]
+ D --> I["Evaluate"]
  E --> I
  F --> I
  G --> I
@@ -47,7 +47,7 @@ Hallucination = unsupported/fabricated information relative to task evidence or 
 
 For 100 queries with 85 correct, accuracy is 85%. If 80 are answered with 72 correct, selective accuracy is 90% and coverage 80%. Report both; otherwise abstaining on all hard cases may appear excellent.
 
-For probabilities p_i for binary correctness, Brier score = mean((p_i−y_i)²). ECE bins confidence and weights absolute observed-vs-predicted discrepancy. Use independent calibration data; token likelihood isn't directly answer correctness probability.
+For confidence $p_i$ and binary correctness $y_i$, the Brier score is $\frac{1}{N}\sum_{i=1}^{N}(p_i-y_i)^2$. Expected calibration error weights the absolute gap between observed accuracy and mean confidence in each bin. Calibrate on independent labeled answers because token likelihood and answer correctness measure different events.
 
 ## 3. Prompt engineering and in-context learning
 System instruction specifies role and rules, user input specifies task, retrieved material is data. Use clear format, counterexamples, few-shot patterns and explicit constraints. Separate trusted instructions from untrusted retrieved text; validate tool inputs. In-context learning changes activations, not weights.
@@ -61,12 +61,12 @@ Generate candidate → programmatically validate → feed structured error feedb
 
 ```mermaid
 flowchart LR
- A[Question + schema] --> B[Generate candidate]
- B --> C[Parser and verifier]
- C -->|Pass| D[Return]
- C -->|Fail| E[Structured feedback]
+ A["Question + schema"] --> B["Generate candidate"]
+ B --> C["Parser and verifier"]
+ C -->|"Pass"| D["Return"]
+ C -->|"Fail"| E["Structured feedback"]
  E --> B
- C -->|Budget exhausted| F[Abstain]
+ C -->|"Budget exhausted"| F["Abstain"]
 ```
 
 ## 4. Text-to-SQL system design
@@ -108,17 +108,20 @@ Collect failed queries and expert corrections; generate variants from verified s
 Use training schema names distinct from held-out schemas to measure generalization. Random example splits can leak near-duplicates; split by source, entity, schema or template where appropriate.
 
 ```mermaid
-flowchart LR
- A[Seed expert examples] --> B[Synthetic questions]
- B --> C[Teacher answers]
- C --> D[Execution or expert verification]
- D --> E[Deduplication and data split]
- E --> F[SFT]
- F --> G[Held-out evaluation]
- G -->|Error analysis| A
+flowchart TD
+ A["Split source documents and schemas"] --> S["Training seed examples"]
+ S --> B["Synthetic questions from training sources"]
+ B --> C["Teacher answers"]
+ C --> D["Execution or expert verification"]
+ D --> E["Deduplication and leakage checks"]
+ E --> F["SFT"]
+ F --> G["Validation evaluation"]
+ G -->|"Error analysis on validation only"| S
+ F --> H["Untouched final test"]
 ```
 
 ## 6. Retrieval versus parametric memory
+
 | RAG | SFT | Continued pre-training | Memory tuning / knowledge editing |
 |---|---|---|---|
 | Lookup external facts at runtime | Learn task patterns from demos | Adapt language/domain distribution | Target specific durable facts/associations |
@@ -159,6 +162,32 @@ Suppose baseline 62/100, prompt+schema 70/100, verifier/reflection 81/100, LoRA 
 **How to prevent prompt injection in a SQL assistant?** Separate instructions/data, restrict query grammar and database permissions, validate structured outputs, enforce resource limits. Never rely solely on a safety prompt.
 
 **How to justify model promotion?** Predefined accuracy and regression thresholds, independent evaluation, confidence intervals, p95 latency/cost limits, human review and rollback.
+
+## 9. Detailed interview questions and worked cases
+
+### How would you identify whether retrieval or the language model is responsible for a wrong answer?
+
+Start with the exact failed query and record the retrieved passages, their ranks, the generated answer and the reference evidence. Measure retrieval recall: did the evidence needed to answer appear in the top-k retrieved passages? Then perform an **oracle-context** experiment by replacing the retrieved passages with the correct evidence while holding the rest of the prompt and decoding fixed. A large improvement suggests retrieval is a major constraint. If the answer still fails, inspect whether the supplied evidence is understandable, whether the prompt asks the right question, and whether reasoning or answer formatting fails. Oracle context is a diagnostic, not proof: supplying shorter or cleaner context can change more than retrieval quality.
+
+**Example:** on the same 100 questions, suppose the actual retrieval pipeline gets 60 correct and gold evidence yields 85. These are illustrative paired outcomes. Improve chunking, query rewriting or reranking, then rerun the same evaluation and measure latency. Do not claim a 25-point production gain solely from the oracle result.
+
+### What is the difference between factuality, faithfulness and calibration?
+
+Factuality asks whether a claim is true against an appropriate source of truth. Faithfulness asks whether it is supported by the supplied context: a faithful answer can repeat a false retrieved document. Calibration asks whether estimated confidence matches observed correctness over many predictions; it is a property of a set of predictions, not a proof that one answer is correct. A system can be confident, well formatted and faithful to a document while still being factually wrong.
+
+Suppose 80 of 100 queries are answered and 72 of those are correct. Coverage is 80%, and selective accuracy is 72/80 = 90%. The system must also report what happened to the remaining 20 queries: abstention is useful only when its coverage–risk tradeoff meets the application's needs.
+
+### How would you generate and validate synthetic Text-to-SQL examples?
+
+Split source schemas or database families into training, validation and final test **before** generating examples. For training schemas, generate natural-language questions with candidate SQL, then check identifiers, read-only policy and execution against the intended SQL dialect. Have an expert or a reliable independent oracle verify that the question and result have the intended meaning. Test multiple database fixtures containing duplicate rows, missing joins and NULLs; SQL that happens to return the same result on one snapshot can still be wrong. Deduplicate synthetic variants against held-out data, keep parent provenance and inspect accepted and rejected examples for filtering bias.
+
+### How should you evaluate memory tuning versus RAG?
+
+Evaluate exact recall and paraphrased questions for the same facts, then test conflicting and updated facts, nearby unrelated knowledge, multi-hop use, and questions whose answers are absent. A memory-adapted model may answer without retrieval latency, but updating or attributing facts can be difficult and parameter changes can interfere with other behavior. RAG provides an inspectable source and potentially faster content updates, but adds retrieval and grounding failure modes. Compare both under the same evidence freshness, latency, cost and test-set conditions; a hybrid can use retrieval for current facts and tuning for task behavior.
+
+### SQL is syntactically valid and executes successfully. Why might it still be wrong?
+
+Execution success only proves that the database accepted the query. A many-to-many join can duplicate amounts; a filter on the right table of a left join can unintentionally drop unmatched rows; an inclusive end date may include an extra day; and `COUNT(column)` excludes NULLs while `COUNT(*)` counts rows. Construct adversarial fixtures for each issue and compare result multisets, ordering and tolerance where the task requires them. Use read-only credentials, execution timeouts and resource limits even when generated SQL appears harmless.
 
 ## Source
 [DeepLearning.AI public course announcement](https://community.deeplearning.ai/t/new-course-enroll-in-improving-accuracy-of-llm-applications/677842)

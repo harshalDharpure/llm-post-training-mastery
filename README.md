@@ -24,6 +24,7 @@ The resource starts with language modeling and Transformers, progresses through 
 
 ## Start here
 
+- [Detailed one-day interview deep dive](28_Interview_Deep_Dive.md) — worked explanations, calculations, diagnostics and mock questions across the four course themes and recruiter requirements.
 - [Master index — all 2,000 questions](00_HCLTech_2000_Question_Bank_Index.md)
 - [Learning orientation and course overview](00_START_HERE_HCLTech_LLM_Masterclass.md)
 - [Formula sheet and one-day revision plan](10_One_Day_Revision_Formula_Sheet_and_Practice.md)
@@ -156,7 +157,7 @@ This excludes allocator overhead, scales, padding, weights, and workspaces. As a
 ## Inference engine architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["Client requests"] --> B["Tokenizer and admission"]
     B --> C["Continuous batching scheduler"]
     C --> D["Prefill / decode execution"]

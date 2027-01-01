@@ -1,6 +1,6 @@
 # HCLTech LLM Post-training — 2,000-question interview bank
 
-Prepared for Harshal, Intel NPU AI Engineer. This expanded pack contains exactly 2,000 numbered interview questions with answers (Q1–200 preserved; Q201–2000 newly authored) plus four independent course guides and additional revision material.
+Prepared for Harshal, Intel NPU AI Engineer. This pack contains 2,000 numbered interview questions with answers plus four independent course guides and additional revision material. Many answers remain brief; complete numbering does not imply that every answer has received the requested detailed expansion.
 
 ## How to use this pack in one day
 

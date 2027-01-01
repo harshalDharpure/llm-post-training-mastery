@@ -6,7 +6,7 @@ Prepared for Harshal, an NPU AI engineer preparing for a research-oriented LLM f
 - All **200 numbered questions and answers already taught** (Q1–200), consolidated and rewritten in portable Markdown. The essential explanations, examples, equations, and key visual concepts are retained. They are not verbatim copies of the long chat responses.
 - Four independent certification study guides, plus recruiter-specific distillation/evaluation/research notes and a one-day formula and numerical revision sheet.
 - Mermaid flowcharts, text diagrams, tables, worked calculations, PyTorch and Hugging Face examples, interview traps, paper links and practical debugging.
-- The full 2,000-question bank is complete in this expanded archive. [Open the master index](00_HCLTech_2000_Question_Bank_Index.md) for Q201–2000. Course notes include additional oral Q&A without changing the numbered sequence.
+- The bank contains all 2,000 numbered questions. Many answers are still concise and need further expansion; numbering completeness does not mean the requested detailed revision is complete. [Open the master index](00_HCLTech_2000_Question_Bank_Index.md) for Q201–2000. Course notes include additional oral Q&A without changing the numbered sequence.
 
 ## Reading order (one day)
 **Read 07 → 08 → 09 → 06 → 05 → 10 first.** The recruiter explicitly named SFT, RLHF/DPO, distillation and model evaluation. Review the foundation question files selectively (especially starred). Read Q127–150 for data bugs and Q189–200 for mathematical foundations.

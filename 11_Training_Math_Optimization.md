@@ -10,7 +10,9 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q202. How does linear learning-rate warmup work in practice?
 
-**Mechanism.** For W optimizer steps, eta(t)=eta_max*t/W up to W. Step after optimizer, not every accumulated microbatch.
+**Mechanism.** Linear warmup uses $\eta(t)=\eta_{\max}t/W$ for $0\le t\le W$. Advance the scheduler on optimizer updates, after the accumulated microbatches.
+
+Warmup controls the step size during the first updates; it does not change the objective. For peak learning rate $2\times10^{-4}$ and 400 warmup updates, update 120 uses $2\times10^{-4}\cdot120/400=6\times10^{-5}$. With gradient accumulation, count optimizer updates, not individual microbatches. On resume, restore optimizer and scheduler state to avoid accidentally repeating warmup or changing the decay schedule.
 
 ### Q203. At step 120 of 400 warmup steps with target 0.0002, what is LR?
 
@@ -32,7 +34,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q207. How does cosine learning-rate decay work in practice?
 
-**Mechanism.** eta=eta_min+0.5*(eta_max-eta_min)*(1+cos(pi*u)), u in [0,1].
+**Mechanism.** Use $\eta(u)=\eta_{\min}+\tfrac12(\eta_{\max}-\eta_{\min})(1+\cos(\pi u))$ for normalized progress $u\in[0,1]$.
 
 ### Q208. What is halfway LR for peak 2e-4 and floor 2e-5?
 
@@ -60,6 +62,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Scenario / numerical.** (10*2+90*1)/100=1.1; averaging means gives biased 1.5.
 
+The target objective decides the weighting: token-average training gives each of the 100 valid tokens equal weight, while sequence-average training may deliberately give each sequence equal weight. For a token average, combine token-summed losses or gradients and divide by the total valid-token count. In distributed training, additionally account for whether the framework sums or averages gradients across workers.
+
 ### Q214. Why does changing accumulation change loss curves?
 
 **Debugging / analysis.** Check denominator, optimizer-step schedule, gradient clipping placement and dropout/data order; compare effective supervised tokens.
@@ -76,7 +80,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q217. How does global batch size and data parallelism work in practice?
 
-**Mechanism.** B=m*K*D; supervised tokens may vary. Track processed and target tokens per update separately.
+**Mechanism.** The effective batch in sequences is $B=mKD$, where $m$ is sequences per microbatch, $K$ is accumulation steps, and $D$ is data-parallel replicas. Track processed and supervised tokens separately.
 
 ### Q218. Eight GPUs with TP2 and DP4, microbatch2, accumulation8: batch size?
 
@@ -208,7 +212,9 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q247. How does Hessian-vector product work in practice?
 
-**Mechanism.** H v = gradient of dot(gradient L,v) for fixed v using autodiff; graph retained for higher order.
+**Mechanism.** For a fixed vector $v$, the Hessian–vector product is $H v=
+abla_\theta[(
+abla_\theta\mathcal L)^\top v]$. Retain the gradient graph if the autodiff library requires it for higher derivatives.
 
 ### Q248. For L=x²+3y² and v=(1,2), what is Hv?
 
@@ -230,7 +236,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q252. How does Fisher information work in practice?
 
-**Mechanism.** F=E[(grad log p)(grad log p)^T]; local KL approx 0.5 delta^T F delta under regularity conditions.
+**Mechanism.** With score $s=
+abla_\theta\log p_\theta$, the Fisher information is $F=\mathbb E[ss^\top]$. Under regularity conditions, local KL is approximately $\tfrac12\delta^\top F\delta$ for a small parameter displacement $\delta$.
 
 ### Q253. If scalar F=4 and delta=.1, approximate KL?
 
@@ -252,11 +259,11 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q257. How does trust region and natural gradient work in practice?
 
-**Mechanism.** Solve maximize g^T delta subject to 0.5 delta^T F delta<=c; direction proportional F^{-1}g.
+**Mechanism.** Maximize $g^\top\delta$ subject to $\tfrac12\delta^\top F\delta\le c$. For positive-definite $F$, the direction is proportional to $F^{-1}g$.
 
 ### Q258. With scalar g=2,F=4, unconstrained natural direction?
 
-**Scenario / numerical.** F^-1*g=.5; step scale remains constrained by desired KL budget.
+**Scenario / numerical.** The natural-gradient direction in the scalar example is $F^{-1}g=0.5$. Its step scale is constrained by the KL budget.
 
 ### Q259. Why is PPO clipping not a strict trust region?
 
@@ -334,17 +341,26 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: stable optimization
 
-**Derivation.** For a minibatch negative log-likelihood with valid label set S, let z be logits and p=softmax(z). For one target y, L=logsumexp(z)−z_y and ∂L/∂z_j=p_j−1[j=y]. The gradient sums over S and divides by |S|. Global norm clipping uses g'=g·min(1,c/||g||₂). Adam uses m_t=β₁m_(t−1)+(1−β₁)g_t and v_t=β₂v_(t−1)+(1−β₂)g_t², bias-corrected to m̂=m_t/(1−β₁^t), v̂=v_t/(1−β₂^t). AdamW applies decoupled decay: θ←(1−ηλ)θ−ηm̂/(√v̂+ε). Weight decay is not generally equivalent to adding λθ into the adaptive gradient.
+**Derivation.** For supervised positions $S$ and logits $z$, let $p=\operatorname{softmax}(z)$. At a position with class label $y$, $\mathcal L=\operatorname{LSE}(z)-z_y$ and $\partial\mathcal L/\partial z_j=p_j-\mathbf{1}_{j=y}$. Sum contributions and divide by $\lvert S\rvert$ for a token mean. Global norm clipping uses $g'=g\min(1,c/\lVert g\rVert_2)$. Adam's first and second moments follow
+
+$$
+\begin{aligned}
+m_t&=\beta_1m_{t-1}+(1-\beta_1)g_t, & \widehat m_t&=\frac{m_t}{1-\beta_1^t},\\
+v_t&=\beta_2v_{t-1}+(1-\beta_2)g_t^2, & \widehat v_t&=\frac{v_t}{1-\beta_2^t}.
+\end{aligned}
+$$
+
+AdamW decouples weight decay using $\theta_{t+1}=(1-\eta\lambda)\theta_t-\eta\,\widehat m_t/(\sqrt{\widehat v_t}+\epsilon)$. Adding $\lambda\theta_t$ to the adaptive gradient generally gives a different update.
 
 ```mermaid
-flowchart LR
- A[Examples and masks] --> B[Stable log-softmax]
- B --> C[Token-weighted loss]
- C --> D[Backward]
- D --> E[Unscale and reduce]
- E --> F[Clip]
- F --> G[AdamW update]
- G --> H[LR schedule]
+flowchart TD
+ A["Examples and masks"] --> B["Stable log-softmax"]
+ B --> C["Token-weighted loss"]
+ C --> D["Backward"]
+ D --> E["Unscale and reduce"]
+ E --> F["Clip"]
+ F --> G["AdamW update"]
+ G --> H["LR schedule"]
 ```
 
 **Worked example.** For logits (1000,999), subtract the maximum to get (0,−1), so probabilities are approximately (0.7311,0.2689). The loss for class 0 is 0.3133, and its logit gradient is (−0.2689,+0.2689). Never exponentiate the original 1000 directly. A gradient (3,4) has norm 5; clipping to 1 yields (0.6,0.8).

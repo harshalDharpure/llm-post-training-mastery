@@ -12,6 +12,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 **Mechanism.** An all-reduce usually sums and averages gradients across ranks; effective sample or token weighting requires matching local loss reductions.
 
+Each data-parallel rank processes a distinct local microbatch and computes gradients for the same replicated parameters. Frameworks commonly average these gradients during all-reduce, but verify the actual implementation. With variable valid-token counts, averaging local token means equally weights ranks rather than tokens. Accumulate local token-summed gradients and account for both the global token count and the framework's rank-averaging convention.
+
 ### Q1703. Four equally weighted ranks produce gradients 1,3,5,7. What gradient is applied?
 
 **Scenario / numerical.** The arithmetic mean is 4, assuming the desired objective weights all ranks equally.
@@ -19,6 +21,8 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 ### Q1704. Why is averaging local means wrong for variable supervised token counts?
 
 **Debugging / analysis.** Ranks with fewer valid labels receive disproportionate weight; aggregate gradient sums and divide by the global valid-token count.
+
+For two equally averaged ranks, suppose rank 1 has 10 tokens with mean loss 2 and rank 2 has 90 with mean loss 1. Averaging rank means gives 1.5, but the global token mean is $(10\cdot2+90\cdot1)/100=1.1$. The same weighting issue applies to gradients. Confirm a distributed update against a single-device update on the exact same tokens, disabling stochastic differences where possible.
 
 ### Q1705. How do you verify DDP against one GPU?
 
@@ -230,7 +234,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1752. How does Gradient accumulation and token normalization work in practice?
 
-**Mechanism.** For equal examples, global batch=local microbatch×accumulation steps×data-parallel ranks; token objectives may need explicit valid-label weighting.
+**Mechanism.** With equal-sized microbatches, $B_{\mathrm{eff}}=B_{\mathrm{micro}}G_{\mathrm{accum}}N_{\mathrm{DP}}$. Token-average objectives use the global valid-token count for normalization.
 
 ### Q1753. For local batch 2, accumulation 8 and 4 DDP ranks, what is global batch?
 
@@ -358,7 +362,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1781. What is Roofline model for training kernels, and why does it matter?
 
-**Fundamental.** The roofline estimates achievable operation rate as min(peak FLOP/s, memory bandwidth×arithmetic intensity).
+**Fundamental.** The roofline bound is $P_{\mathrm{max}}=\min(P_{\mathrm{peak}},\,\mathrm{BW}\cdot I)$, where $\mathrm{BW}$ is memory bandwidth and $I$ is arithmetic intensity in FLOPs per byte.
 
 ### Q1782. How does Roofline model for training kernels work in practice?
 
@@ -444,18 +448,18 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ## Deep-dive laboratory: distributed batch, memory and bandwidth
 
-Global effective example batch=DP×microbatch×accumulation. Do not multiply by tensor parallel degree, which works on the same examples. For a token objective use global supervised-token count, not rank-average means. An ideal 8-rank ring all-reduce exchanges 2(8−1)/8=1.75 times the tensor bytes per rank. Full training with BF16 weights+grads, FP32 moments+master weights has 16 bytes/parameter under that specific layout.
+The effective sequence batch is $B_{\mathrm{eff}}=N_{\mathrm{DP}}B_{\mathrm{micro}}G_{\mathrm{accum}}$. Tensor-parallel ranks work on the same examples. Use the global supervised-token count for a token-average objective. In an ideal eight-rank ring all-reduce, each rank sends $2(8-1)/8=1.75$ times the tensor size and receives the same amount. A BF16-weights/BF16-gradients setup with FP32 Adam moments and FP32 master weights uses $2+2+8+4=16$ bytes per trainable parameter before activations.
 
 ```mermaid
-flowchart LR
- A[Global data] --> B[Rank 0 microbatches]
- A --> C[Rank 1 microbatches]
- B --> D[Gradient sums]
- C --> E[Gradient sums]
- D --> F[Collective reduction]
+flowchart TD
+ A["Global data"] --> B["Rank 0 microbatches"]
+ A --> C["Rank 1 microbatches"]
+ B --> D["Gradient sums"]
+ C --> E["Gradient sums"]
+ D --> F["Collective reduction"]
  E --> F
- F --> G[Normalize and clip]
- G --> H[Optimizer and checkpoint]
+ F --> G["Normalize and clip"]
+ G --> H["Optimizer and checkpoint"]
 ```
 
 ```python

@@ -4,20 +4,21 @@
 This is a central course for the role. Its public description emphasizes the distinction between pretraining and post-training, with SFT, DPO and online RL to learn instruction following, tools and reasoning. The following is an original review and extension, not an official transcript.
 
 ## 1. Learn a complete experiment, not merely a trainer call
+
 ```mermaid
 flowchart TD
- A[Base checkpoint and baseline eval] --> B[Curate demonstrations]
- B --> C[SFT]
- C --> D[Reference checkpoint]
- D --> E[Preference pairs]
- E --> F[DPO]
- C --> G[Prompts and online rollout]
- G --> H[Verifier or reward]
- H --> I[Online RL]
+ A["Base checkpoint and baseline eval"] --> B["Curate demonstrations"]
+ B --> C["SFT"]
+ C --> D["Reference checkpoint"]
+ D --> E["Preference pairs"]
+ E --> F["DPO"]
+ C --> G["Prompts and online rollout"]
+ G --> H["Verifier or reward"]
+ H --> I["Online RL"]
  I --> G
- F --> J[Held-out evaluation]
+ F --> J["Held-out evaluation"]
  I --> J
- J --> K[Deploy only passing checkpoints]
+ J --> K["Deploy only passing checkpoints"]
 ```
 
 Continued pretraining updates language modeling on domain corpora. SFT teaches desired task behavior, DPO learns relative preferences, online RL samples current behavior and uses reward signals. None automatically improves all capabilities. Keep independent evaluation before collecting/tuning data.
@@ -25,13 +26,15 @@ Continued pretraining updates language modeling on domain corpora. SFT teaches d
 ## 2. Supervised fine-tuning (SFT)
 
 ### Objective and derivation
-Given prompt x and target response y, $\pi_\theta(y|x)=\prod_{t=1}^T\pi_\theta(y_t|x,y_{<t})$. Maximum likelihood maximizes response probability, or minimizes:
+Given prompt x and target response y, $\pi_\theta(y\mid x)=\prod_{t=1}^T\pi_\theta(y_t\mid x,y_{<t})$. Maximum likelihood maximizes response probability, or minimizes:
+
 $$
-L_{SFT}=-\frac{\sum_{b,t}m_{b,t}\log\pi_\theta(y_{b,t}|x_b,y_{b,<t})}{\sum_{b,t}m_{b,t}}.
+L_{SFT}=-\frac{\sum_{b,t}m_{b,t}\log\pi_\theta(y_{b,t}\mid x_b,y_{b,<t})}{\sum_{b,t}m_{b,t}}.
 $$
+
 Teacher forcing conditions on correct prefixes. Causal attention forbids future information; assistant-only loss mask excludes prompt labels but retains context. Some objectives supervise the whole sequence deliberately. Ensure intended EOS/EOT tokens are trained.
 
-For token probabilities .8, .4, .5, mean NLL = -(ln .8 + ln .4 + ln .5)/3≈.61086 nats; PPL≈1.842.
+For completion token probabilities $(0.8,0.4,0.5)$, the mean negative log-likelihood is $-\tfrac13(\ln0.8+\ln0.4+\ln0.5)\approx0.61086$ nats, and perplexity is $e^{0.61086}\approx1.842$.
 Cross-entropy gradient w.r.t. logits: predicted probability minus one-hot target. A single correct token at probability .1 has loss 2.303.
 
 ### Data schema and validation
@@ -87,18 +90,22 @@ Illustrative starting ranges: full FT LR 1e-6–5e-5, LoRA LR 1e-4–2e-4; 1–3
 Full FT changes all weights. PEFT adapts fewer parameters and states. Soft prompt tuning learns virtual input embeddings; prefix tuning learns attention prefixes; adapters add lightweight modules; IA3 learns scaling vectors. LoRA is efficient and often mergeable. QLoRA quantizes frozen base weights; training remains higher-precision in key compute paths.
 
 ## 3. LoRA and QLoRA mathematics
-For W∈R^(d_out×d_in), A∈R^(r×d_in), B∈R^(d_out×r):
-$$W'=W+\frac{\alpha}{r}BA,qquad h=Wx+\frac{\alpha}{r}B(Ax).$$
-r is rank, alpha scales update, dropout regularizes adapter input. Train A/B, freeze W. Standard random A, zero B starts with ΔW=0 and nonzero possible B gradient. For G=∂L/∂W', ∂L/∂A=cBᵀG and ∂L/∂B=cGAᵀ.
+Let $W\in\mathbb R^{d_{\mathrm{out}}\times d_{\mathrm{in}}}$, $A\in\mathbb R^{r\times d_{\mathrm{in}}}$ and $B\in\mathbb R^{d_{\mathrm{out}}\times r}$.
+
+$$
+W'=W+\frac{\alpha}{r}BA,qquad h=Wx+\frac{\alpha}{r}B(Ax).
+$$
+
+Rank $r$ controls adapter capacity and $\alpha$ sets the update scale. The base weights are frozen while $A$ and $B$ are trained. Random $A$ with zero $B$ gives $\Delta W=0$ initially. With $G=\partial\mathcal L/\partial W'$ and $c=\alpha/r$, the gradients are $\partial\mathcal L/\partial A=cB^\top G$ and $\partial\mathcal L/\partial B=cGA^\top$.
 
 ```mermaid
 flowchart LR
- X[Input x] --> W[Frozen W]
- X --> A[Trainable A down-project]
- A --> B[Trainable B up-project]
- W --> S[Sum]
- B -->|alpha/r| S
- S --> Y[Output]
+ X["Input x"] --> W["Frozen W"]
+ X --> A["Trainable A down-project"]
+ A --> B["Trainable B up-project"]
+ W --> S["Sum"]
+ B -->|"alpha/r"| S
+ S --> Y["Output"]
 ```
 
 Trainable parameters r(d_in+d_out). A 4096×4096 matrix with rank16 has 131072 adapter params vs 16777216 full, 0.78125% of original. Rank increases adaptation capacity and cost, not necessarily quality. Q/K/V/O and MLP gate/up/down are candidate targets; inspect model named modules. Tune target sets with fixed training data.
@@ -133,19 +140,24 @@ For QLoRA configure compatible low-bit loading (e.g. BitsAndBytesConfig load_in_
 Both responses must answer same context. Label correctness, helpfulness, safety and format with clear rubric. Avoid answer-length or source artifacts correlating with preference; include hard negatives and ties handled explicitly. Split by prompt clusters. Human, AI (RLAIF), rule-generated and hybrid preferences have different biases. Measure annotator agreement and disagreement by domain.
 
 ## 5. DPO: derivation and numerical example
-KL-regularized RL seeks $\max_\pi E_{y\sim\pi}[r(x,y)]-\beta KL(\pi||\pi_{ref})$. For fixed x and support, use Lagrange multiplier for sum π=1:
+At fixed $x$, KL-regularized RL maximizes $\mathbb E_{y\sim\pi}[r(x,y)]-\beta D_{\mathrm{KL}}(\pi(\cdot\mid x)\Vert\pi_{\mathrm{ref}}(\cdot\mid x))$. A Lagrange multiplier enforces $\sum_y\pi(y\mid x)=1$.
 $r(y)-\beta(\log(\pi(y)/\pi_{ref}(y))+1)-\lambda=0$.
 Rearrange:
-$$\pi^*(y|x)=\frac{\pi_{ref}(y|x)e^{r(x,y)/\beta}}{Z(x)}.$$
+
+$$
+\pi^*(y\mid x)=\frac{\pi_{ref}(y\mid x)e^{r(x,y)/\beta}}{Z(x)}.
+$$
+
 So $r(x,y)=\beta\log(\pi^*/\pi_{ref})+\beta\log Z(x)$.
-Bradley–Terry preference $P(y_w\succ y_l|x)=\sigma(r_w-r_l)$. Prompt-dependent log Z cancels. Replace π* with trainable π:
+Bradley–Terry preference $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$. Prompt-dependent log Z cancels. Replace π* with trainable π:
+
 $$
 L_{DPO}=-E\log\sigma(\beta[(\log\pi_w-\log\pi_l)-(\log\pi_{ref,w}-\log\pi_{ref,l})]).
 $$
 
 No separate learned reward/critic or online rollouts in standard offline DPO; reference still needed, but fixed log probabilities can be precomputed. The chosen/rejected sequence log probability is the sum over response tokens. Reference typically frozen SFT checkpoint.
 
-Worked example: policy logp chosen=-2, rejected=-4; reference both=-3. Margin=2, β=.1; loss=softplus(-.2)=.598139. At initial identical policy/ref margin=0, loss=ln2=.693147. Gradient w.r.t margin = -βσ(-β margin). Larger β affects logit scaling and implicit KL trade-off; don't assume empirical behavior monotonic.
+For policy log probabilities $(-2,-4)$ and reference log probabilities $(-3,-3)$, the unscaled preference margin is $2$. With $\beta=0.1$, the loss is $\log(1+e^{-0.2})\approx0.598139$. Identical policy and reference scores give margin zero and loss $\ln2\approx0.693147$.
 
 ```python
 import torch.nn.functional as F
@@ -156,6 +168,7 @@ def dpo_loss(policy_chosen,policy_rejected,ref_chosen,ref_rejected,beta=.1):
 Logprobs must be aligned, same prompts/templates, properly masked, no grads through reference. DPO may lower BOTH chosen and rejected absolute log probabilities, provided relative margin rises. Track absolute likelihoods, preference accuracy, reference drift, response length, generation quality and regressions.
 
 ### Variants
+
 | Method | Distinguishing idea |
 |---|---|
 | DPO | Offline paired implicit reward and reference |
@@ -171,12 +184,13 @@ Choose method by available feedback, reference burden, diversity, exploration an
 
 ## 6. Online reinforcement learning
 Sample responses from current/behavior policy, compute verifier or learned reward, estimate advantages, optimize policy, refresh samples. This can address distribution mismatch/exposure bias of offline datasets.
+
 ```mermaid
 flowchart LR
- A[Policy checkpoint] --> B[Generate rollouts]
- B --> C[Reward/verifier]
- C --> D[Advantage and log-prob]
- D --> E[Policy update]
+ A["Policy checkpoint"] --> B["Generate rollouts"]
+ B --> C["Reward/verifier"]
+ C --> D["Advantage and log-prob"]
+ D --> E["Policy update"]
  E --> A
 ```
 For mathematics, code (sandboxed tests), SQL or structured formats, verifiable reward can remove need for a learned RM. Reward feedback is only as reliable as verifier. For subjective preference, human/model judgments may be needed. PPO/GRPO formulas, GAE and RL failure modes are covered in Course 4.
@@ -191,6 +205,46 @@ For mathematics, code (sandboxed tests), SQL or structured formats, verifiable r
 **When prefer DPO?** Curated comparisons, limited compute, subjective preferences, no dependable online reward.
 **Why is sequence length important?** Summed log probabilities scale with token count; pair construction and normalization affect objective and bias.
 **What does catastrophic forgetting mean?** New adaptation degrades previous abilities. Use restrained LR, data mix/replay, PEFT, reference constraints and multi-domain eval.
+
+## 8. Detailed interview questions and worked cases
+
+### What exactly happens to a conversation during SFT?
+
+Apply the checkpoint's chat template to the structured system, user and assistant messages; tokenize the resulting text and special tokens; and construct labels for the assistant tokens intended for supervision. The model sees the prompt and previous response tokens under a causal attention mask. The loss mask can ignore system/user and padding labels while leaving those prompt tokens visible to attention. Include the intended assistant end marker if the checkpoint and task require it. Verify the framework's built-in next-token shift before implementing one yourself.
+
+For response token probabilities 0.8, 0.5 and 0.25, sequence NLL is $-\ln(0.8\cdot0.5\cdot0.25)=2.3026$ nats; mean NLL is 0.7675 nats per supervised token. Compare the model on held-out task outputs as well as loss, because improving likelihood of the training data does not establish real-world task success.
+
+### How do you decide between full tuning, LoRA and QLoRA?
+
+Full fine-tuning updates all parameters and gives maximum flexibility, but gradients, optimizer states and activations can be expensive. LoRA freezes the base and learns low-rank updates, reducing trainable parameter and optimizer-state storage; activations and base weights remain. QLoRA typically stores the frozen base in 4-bit form and trains higher-precision adapters, with implementation-specific compute and metadata. Compare validation quality, wall-clock time, memory, deployment support and regressions rather than assuming a fixed winner. Low-rank adaptation is not guaranteed to preserve every original capability.
+
+For a 4096×4096 projection and rank 16, LoRA adds $16(4096+4096)=131{,}072$ parameters versus $16{,}777{,}216$ in the full matrix. This is a per-projection comparison, not a whole-model GPU-memory estimate.
+
+### Explain DPO's reference and initial loss.
+
+DPO compares the trainable policy's chosen-versus-rejected response log-probability gap with the same gap under a frozen reference. Its loss is $-\log\sigma(\beta[(\log\pi_w-\log\pi_l)-(\log\pi_{ref,w}-\log\pi_{ref,l})])$. If policy and reference are identical and preprocessing matches, the relative margin is zero and the loss is $\ln2\approx0.6931$. This can be a healthy starting point: the loss gradient is generally nonzero. A falling DPO loss measures fit to pairwise labels, not necessarily improved factuality. Check independent generation metrics and both absolute response likelihoods.
+
+### When does online RL add value beyond offline preference optimization?
+
+Offline DPO can be attractive when there are reliable chosen/rejected pairs and limited infrastructure. Online RL generates responses from the evolving policy and can discover solutions outside the fixed comparison set, especially with reliable math or code verification. Its costs include generation, scoring, policy updates and potential reward exploitation. Run a small controlled experiment against SFT and DPO using the same final task evaluation and report compute, validation performance, reward-hacking cases and general regressions.
+
+### What should you inspect before trusting a preference dataset?
+
+Ensure chosen and rejected answers share the same full prompt, system instruction, tools and context. Verify rubric consistency, label disagreement, source rights, length bias, harmful or incorrect chosen answers, duplicates and split leakage. Include challenging but meaningful comparisons instead of trivially recognizable formatting differences. If a preference is subjective or annotators disagree, retain that information rather than treating every label as certain truth.
+
+### How would you check a TRL run before launching it on accelerators?
+
+Pick three cases from the dataset. Include a single-turn instruction, a multi-turn conversation and a long example near the truncation limit. Render each with the checkpoint's chat template and inspect the trainer's collated batch. Decode the input IDs and mark where the labels are supervised. Check that the intended assistant tokens and stop marker survive truncation and that padding positions have ignored labels.
+
+For SFT, manually calculate loss for a few shifted labels and compare it with the trainer output under the same reduction. For DPO, give policy and reference the same initial checkpoint and use deterministic scoring. Expect a near-zero margin and loss near $\ln 2$ under the standard sigmoid objective. Check that gradients reach the intended trainable parameters, then run a tiny overfit experiment and confirm that the saved adapter reloads against the same base revision. Use an untouched generation set to decide whether the behavior improved.
+
+| Stage | Input | Check before a full run |
+|---|---|---|
+| SFTTrainer | Prompt and demonstrated completion, or structured conversation | Template, shifted labels, valid-token count, intended assistant loss |
+| DPOTrainer | Common prompt with chosen and rejected responses | Boundaries, reference revision, response-only log-probability sums |
+| GRPOTrainer | Prompts plus reward function and rollout configuration | Reward on known examples, group diversity, rollout model revision |
+
+Trainer options and supported dataset types vary by TRL version. Inspect the installed version's documentation and collator output before using example settings.
 
 ## Sources and papers
 [Course announcement](https://community.deeplearning.ai/t/new-course-enroll-in-post-training-of-llms/848544)
