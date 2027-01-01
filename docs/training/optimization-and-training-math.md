@@ -1,5 +1,7 @@
 # Training mathematics and optimization — Q201–275
 
+See why two microbatches with different label counts contribute different amounts to the average loss. [Token-average loss animation](../animations.md#2-token-average-loss)
+
 Work through the topics in order if this is your first pass. Each set starts with the idea and how it works, then asks you to calculate a result, debug a failure, and make an engineering decision. The examples use small numbers you can work through by hand.
 
 ## 01. linear learning-rate warmup

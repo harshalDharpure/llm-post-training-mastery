@@ -13,6 +13,7 @@ Choose a path based on what you want to do. Study the fundamentals for a first p
 - For fundamentals, start with Q1–50 and work through training mathematics before supervised fine-tuning. [Question bank](interview/question-bank.md)
 - For one day of interview review, prioritize supervised fine-tuning, preference optimization, distillation, and evaluation. [Study plan and formula sheet](interview/formula-sheet-and-practice.md)
 - For production work, pick one engineering playbook and run the worked exercise. [Engineering playbooks](engineering/README.md)
+- For a visual first pass, watch softmax temperature, token-average loss, and PPO clipping in motion. [Math animations](animations.md)
 
 | File | Content |
 |---|---|

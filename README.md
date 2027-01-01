@@ -2,7 +2,11 @@
 
 An open-source study and engineering guide for training, evaluating, and serving language models. It combines 2,000 numbered interview questions with worked examples, diagrams, and engineering playbooks.
 
-[Start here](docs/start-here.md) · [Engineering playbooks](docs/engineering/README.md) · [Question bank](docs/interview/question-bank.md) · [How to contribute](CONTRIBUTING.md) · [MIT License](LICENSE)
+[Start here](docs/start-here.md) · [Math animations](docs/animations.md) · [Engineering playbooks](docs/engineering/README.md) · [Question bank](docs/interview/question-bank.md) · [How to contribute](CONTRIBUTING.md) · [MIT License](LICENSE)
+
+[![Animated softmax example showing how temperature changes the next-token probabilities for three fixed scores](assets/animations/softmax-temperature.gif)](docs/animations.md#1-softmax-and-temperature)
+
+Watch temperature sharpen or flatten a next-token distribution, then explore why token counts change average loss and how PPO clips a policy update. [Math animation gallery](docs/animations.md)
 
 **Try the paired evaluation lab.** Run a small Python example that compares two systems on the same questions and explains why questions from one source should stay together when estimating uncertainty. [Run the lab](docs/engineering/reproducible-experiments.md#run-the-local-lab)
 
@@ -17,6 +21,7 @@ An open-source study and engineering guide for training, evaluating, and serving
 | Independent certification study guides | **4** |
 | Engineering playbooks | RAG, tool calling, experiments, serving, human feedback |
 | Runnable examples | Standalone Python examples and chapter labs |
+| Math animations | Softmax temperature, token-average loss, PPO clipping |
 
 The question bank starts with language modeling and Transformers, then covers training, alignment, evaluation, and deployment. Answer depth varies by chapter. The worked examples and labs help you practice explaining, calculating, and debugging the concepts.
 
@@ -277,6 +282,7 @@ Read primary papers for objective definitions, assumptions, ablations and limita
 | [Engineering](docs/engineering) | Production playbooks and research system design |
 | [Courses](docs/courses) and [Interview](docs/interview) | Independent learning guides, formula sheet, and the question index |
 | [Examples](examples) | Runnable exercises |
+| [Animations](animations) | Manim sources and renderer |
 
 ## Quality and limitations
 

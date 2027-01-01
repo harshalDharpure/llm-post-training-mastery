@@ -1,4 +1,6 @@
 # LLM fundamentals — Q1–50
+
+Watch fixed token scores turn into a sharper or flatter distribution as temperature changes. [Softmax animation](../animations.md#1-softmax-and-temperature)
 ★ = high priority. All calculations are illustrative, not hardware benchmarks.
 
 ## Q1. ★ What is an LLM?

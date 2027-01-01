@@ -1,5 +1,7 @@
 # PPO, policy gradients and actor-critic — Q876–975
 
+Compare the objective for a positive and a negative advantage as the probability ratio changes. [PPO clipping animation](../animations.md#3-ppo-clipping)
+
 Five complementary angles per topic: fundamentals, mechanism, application, diagnosis and design judgment. Formulas use natural logs unless stated. Cases and numbers are illustrative, not measured performance. Code labs at the end are instructional.
 
 ## 01. policy gradient theorem for sequences
