@@ -78,7 +78,7 @@ In speculative decoding the draft samples a proposed token $x$ from $q$. The tar
 Raw storage N×bits/8. For 7B: FP32 28 GB, BF16/FP16 14 GB, INT8/FP8 7 GB, 4-bit 3.5 GB theoretical. Extra scales, zero points, packing and runtime overhead excluded.
 
 Uniform affine quantization:
-$q=\operatorname{clip}(round(x/s)+z,q_{min},q_{max})$; reconstruction $\hat x=s(q-z)$.
+$q=\mathrm{clip}(round(x/s)+z,q_{min},q_{max})$; reconstruction $\hat x=s(q-z)$.
 For symmetric INT8 codes from $-127$ to $127$, an absolute maximum of $2.54$ gives $s=2.54/127=0.02$. The value $x=0.31$ gives ideal scaled code $15.5$. With ties-to-even rounding, $q=16$ and $\widehat x=0.32$, giving an absolute error of $0.01$. Calibration and outlier handling affect accuracy.
 
 | Method | Key idea |

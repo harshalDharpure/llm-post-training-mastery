@@ -176,7 +176,7 @@ At 60% accuracy on hard queries and 90% on easy ones, a 50/50 mixture scores 75%
 
 ### Q1387. How does perplexity and token likelihood work in practice?
 
-**Mechanism.** For $N$ valid tokens with target probabilities $p_t$, $\operatorname{PPL}=\exp(-N^{-1}\sum_t\log p_t)$. Hold tokenizer and data fixed for a token-level comparison, or use a common unit such as bits per byte.
+**Mechanism.** For $N$ valid tokens with target probabilities $p_t$, $\mathrm{PPL}=\exp(-N^{-1}\sum_t\log p_t)$. Hold tokenizer and data fixed for a token-level comparison, or use a common unit such as bits per byte.
 
 ### Q1388. NLL mean1.5: perplexity?
 
@@ -198,7 +198,7 @@ At 60% accuracy on hard queries and 90% on easy ones, a 50/50 mixture scores 75%
 
 ### Q1392. How does pass-at-k estimator work in practice?
 
-**Mechanism.** With $c$ successful samples out of $n$, the estimator is $\widehat{\operatorname{pass@}k}=1-\dfrac{\binom{n-c}{k}}{\binom{n}{k}}$ for $1\le k\le n$. Aggregate per problem and report sampling settings.
+**Mechanism.** With $c$ successful samples out of $n$, the estimator is $\widehat{\mathrm{pass@}k}=1-\dfrac{\binom{n-c}{k}}{\binom{n}{k}}$ for $1\le k\le n$. Aggregate per problem and report sampling settings.
 
 ### Q1393. n=5,c=2,k=2: pass@2?
 
@@ -374,7 +374,7 @@ At 60% accuracy on hard queries and 90% on easy ones, a 50/50 mixture scores 75%
 
 ### Q1432. How does Brier score work in practice?
 
-**Mechanism.** For binary outcomes, $\operatorname{Brier}=\frac{1}{N}\sum_i(p_i-y_i)^2$. A multiclass version sums squared errors across classes. Lower scores are better.
+**Mechanism.** For binary outcomes, $\mathrm{Brier}=\frac{1}{N}\sum_i(p_i-y_i)^2$. A multiclass version sums squared errors across classes. Lower scores are better.
 
 ### Q1433. p=.8,y=1 and p=.7,y=0: mean?
 
@@ -396,7 +396,7 @@ At 60% accuracy on hard queries and 90% on easy ones, a 50/50 mixture scores 75%
 
 ### Q1437. How does expected calibration error work in practice?
 
-**Mechanism.** $\operatorname{ECE}=\sum_b\frac{n_b}{N}\left\lvert\operatorname{acc}(b)-\operatorname{conf}(b)\right\rvert$. Bin definitions and sample counts affect the estimate.
+**Mechanism.** $\mathrm{ECE}=\sum_b\frac{n_b}{N}\left\lvert\mathrm{acc}(b)-\mathrm{conf}(b)\right\rvert$. Bin definitions and sample counts affect the estimate.
 
 ### Q1438. Two equal bins gaps .1 and .3: ECE?
 
@@ -506,7 +506,7 @@ At 60% accuracy on hard queries and 90% on easy ones, a 50/50 mixture scores 75%
 
 ### Q1462. How does confidence interval for accuracy work in practice?
 
-**Mechanism.** For independent binary outcomes, $\operatorname{SE}(\widehat p)\approx\sqrt{\widehat p(1-\widehat p)/n}$. Use Wilson, bootstrap or appropriate clustered methods for the evaluation design.
+**Mechanism.** For independent binary outcomes, $\mathrm{SE}(\widehat p)\approx\sqrt{\widehat p(1-\widehat p)/n}$. Use Wilson, bootstrap or appropriate clustered methods for the evaluation design.
 
 ### Q1463. p=.8,n400: SE and rough 95% halfwidth?
 
@@ -676,7 +676,7 @@ At 60% accuracy on hard queries and 90% on easy ones, a 50/50 mixture scores 75%
 
 ## Deep-dive laboratory: paired evaluation and uncertainty
 
-Accuracy is $\mathrm{correct}/N$. For binary classification, $P=\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$, $R=\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$, and $F_1=2PR/(P+R)$. For a paired model comparison, form $d_i=\operatorname{score}_B(i)-\operatorname{score}_A(i)$ and bootstrap paired units. Audit data leakage and judge bias separately.
+Accuracy is $\mathrm{correct}/N$. For binary classification, $P=\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$, $R=\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$, and $F_1=2PR/(P+R)$. For a paired model comparison, form $d_i=\mathrm{score}_B(i)-\mathrm{score}_A(i)$ and bootstrap paired units. Audit data leakage and judge bias separately.
 
 ```mermaid
 flowchart TD

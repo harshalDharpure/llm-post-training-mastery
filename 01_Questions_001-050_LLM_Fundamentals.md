@@ -88,7 +88,7 @@ Attention mixes token information; the MLP transforms individual positions; resi
 Recurrent networks process time steps serially and can struggle with long-range gradients. Attention offers direct interactions and training-time position parallelism. Dense attention has quadratic sequence arithmetic, unlike recurrent processing, making long contexts challenging.
 
 ## Q13. ★ Self-attention?
-$O=\operatorname{softmax}(QK^T/\sqrt{d_k}+M)V$. Each query scores permitted keys, then aggregates associated values. M is zero for allowed positions and negative infinity for forbidden ones. Attention weights are not necessarily faithful explanations.
+$O=\mathrm{softmax}(QK^T/\sqrt{d_k}+M)V$. Each query scores permitted keys, then aggregates associated values. M is zero for allowed positions and negative infinity for forbidden ones. Attention weights are not necessarily faithful explanations.
 
 For $T$ tokens and head size $d_k$, $Q$ and $K$ have shape $T\times d_k$, so $QK^T$ has shape $T\times T$. Each row is normalized across permitted keys; its output is a weighted combination of value vectors. An attention score expresses compatibility in a learned space, not necessarily a causal explanation for the final model output. In causal language modeling the mask removes future keys before softmax.
 
@@ -98,7 +98,7 @@ $Q=XW_Q$, $K=XW_K$, $V=XW_V$. Q seeks information; K provides matching features;
 The query at the current position is compared with keys at visible positions; the resulting weights decide how much of each value contributes to the output. For example, a query corresponding to a pronoun might place weight on a preceding noun, although individual heads cannot be assumed to have a fixed human-interpretable role. All three are computed from the hidden states through different learned projections.
 
 ## Q15. ★ Why scale by square root of head dimension?
-With independent, zero-mean, unit-variance components, $\operatorname{Var}(q^\top k)=d_k$. Dividing by $\sqrt{d_k}$ stabilizes the variance and reduces softmax saturation. For $d_k=128$, the divisor is approximately $11.31$.
+With independent, zero-mean, unit-variance components, $\mathrm{Var}(q^\top k)=d_k$. Dividing by $\sqrt{d_k}$ stabilizes the variance and reduces softmax saturation. For $d_k=128$, the divisor is approximately $11.31$.
 
 Without scaling, increasing head dimension can make logits large in magnitude, producing nearly one-hot probabilities and small softmax gradients for many inputs. The variance argument is an initialization intuition, not a guarantee that trained query and key components remain independent or unit variance.
 
@@ -123,7 +123,7 @@ Causal masks forbid future attention, padding masks exclude artificial positions
 For `[user tokens, assistant tokens, PAD]`, the causal and padding masks define what each position may read. The loss mask can ignore user and PAD labels while supervising the assistant answer and its intended terminator. If user tokens are removed from attention instead of only from the loss, the model cannot condition on the question. Inspect both masks on a tokenized batch before a costly run.
 
 ## Q19. ★ Multi-head attention?
-Each head has its own projected subspace. $MHA=\operatorname{Concat}(h_1,…,h_H)W_O$. For d=4096, H=32, head dimension=128. Outputs are combined by a learned projection.
+Each head has its own projected subspace. $MHA=\mathrm{Concat}(h_1,…,h_H)W_O$. For d=4096, H=32, head dimension=128. Outputs are combined by a learned projection.
 
 ## Q20. ★ MHA vs GQA vs MQA?
 
@@ -151,10 +151,10 @@ For 32 query heads, 8 KV heads reduce cache 4× versus MHA; one KV head reduces 
 $FFN(x)=W_2\phi(W_1x+b_1)+b_2$. Expands and projects back, independently per token. Often accounts for much of dense model parameters.
 
 ## Q22. SwiGLU?
-$W_d[\operatorname{SiLU}(W_gx)\odot W_ux]$, with $\operatorname{SiLU}(z)=z\sigma(z)$. Gate and up projections are multiplied elementwise before down projection. Three matrices, not two.
+$W_d[\mathrm{SiLU}(W_gx)\odot W_ux]$, with $\mathrm{SiLU}(z)=z\sigma(z)$. Gate and up projections are multiplied elementwise before down projection. Three matrices, not two.
 
 ## Q23. ReLU, GELU, SiLU, SwiGLU?
-The scalar activations are $\operatorname{ReLU}(x)=\max(0,x)$, $\operatorname{GELU}(x)=x\Phi(x)$ and $\operatorname{SiLU}(x)=x\sigma(x)$. SwiGLU uses a gated feed-forward network with separate projections. The choice affects gradient flow and parameter budget.
+The scalar activations are $\mathrm{ReLU}(x)=\max(0,x)$, $\mathrm{GELU}(x)=x\Phi(x)$ and $\mathrm{SiLU}(x)=x\sigma(x)$. SwiGLU uses a gated feed-forward network with separate projections. The choice affects gradient flow and parameter budget.
 
 ## Q24. ★ Residual connections?
 $y=x+F(x)$, Jacobian $I+J_F$. Identity provides a direct gradient path. Deep models can still become unstable if residual branches or optimization are poorly controlled.
@@ -163,7 +163,7 @@ $y=x+F(x)$, Jacobian $I+J_F$. Identity provides a direct gradient path. Deep mod
 $y_i=\gamma_i(x_i-\mu)/\sqrt{\sigma^2+\epsilon}+b_i$. Mean and variance over hidden features per token, unlike batch normalization.
 
 ## Q26. ★ RMSNorm?
-$y=\gamma\odot x/\sqrt{\operatorname{mean}(x^2)+\epsilon}$. Does not subtract mean; usually no bias. Simpler reductions, commonly used in decoder LLMs. LayerNorm and RMSNorm are not interchangeable without adaptation.
+$y=\gamma\odot x/\sqrt{\mathrm{mean}(x^2)+\epsilon}$. Does not subtract mean; usually no bias. Simpler reductions, commonly used in decoder LLMs. LayerNorm and RMSNorm are not interchangeable without adaptation.
 
 ## Q27. Pre-norm versus post-norm?
 Pre-norm: x+F(N(x)); post-norm: N(x+F(x)). Pre-norm offers a more direct residual gradient path, often helping very deep training. Respect checkpoint architecture.
@@ -178,7 +178,7 @@ Input embeddings and output head share weights. V=128000, d=4096 saves 524,288,0
 Per layer, standard MHA has about $4d^2$ weights, a conventional feed-forward network has $2d\,d_{\mathrm{ff}}$, and SwiGLU has $3d\,d_{\mathrm{ff}}$. With $d=4096$, $d_{\mathrm{ff}}=11008$, $L=32$ and tied embeddings for $V=32000$, the total is approximately $6.607\times10^9$ parameters, excluding biases and norms. GQA attention uses approximately $2d^2+2dH_{\mathrm{KV}}d_h$ weights per layer when the query and output projections are square.
 
 ## Q31. ★ Logits vs probabilities vs log probabilities?
-$p_i=e^{z_i}/\sum_j e^{z_j}$; $\log p_i=z_i-\operatorname{LSE}(z)$. Logits are unnormalized; log probabilities are crucial for stable SFT/DPO/PPO/KD. Summing per-token log probabilities gives sequence likelihood.
+$p_i=e^{z_i}/\sum_j e^{z_j}$; $\log p_i=z_i-\mathrm{LSE}(z)$. Logits are unnormalized; log probabilities are crucial for stable SFT/DPO/PPO/KD. Summing per-token log probabilities gives sequence likelihood.
 
 ## Q32. ★ Cross-entropy?
 Cross-entropy is $H(p,q)=-\sum_i p_i\log q_i$. For a one-hot target $y$, it reduces to $-\log q_y$. If $q_y=0.7$, the loss is approximately $0.3567$ nats. If $q_y=0.1$, it is approximately $2.3026$ nats. Average over supervised tokens when using a token mean.
@@ -187,7 +187,7 @@ Cross-entropy is $H(p,q)=-\sum_i p_i\log q_i$. For a one-hot target $y$, it redu
 For one-hot target $y$, the loss is $\mathcal L=-z_{\mathrm{target}}+\log\sum_j e^{z_j}$ and $\partial\mathcal L/\partial z_i=p_i-y_i$. With $p=(0.7,0.2,0.1)$ and $y=(1,0,0)$, the gradient is $(-0.3,0.2,0.1)$.
 
 ## Q34. ★ Perplexity?
-Perplexity is $\operatorname{PPL}=\exp(\overline{\mathcal L}_{\mathrm{NLL}})$. Average NLL values of $2$ and $1$ give perplexities of approximately $7.389$ and $2.718$. Interpret comparisons in light of tokenizer and corpus differences. Measure reasoning and safety separately.
+Perplexity is $\mathrm{PPL}=\exp(\overline{\mathcal L}_{\mathrm{NLL}})$. Average NLL values of $2$ and $1$ give perplexities of approximately $7.389$ and $2.718$. Interpret comparisons in light of tokenizer and corpus differences. Measure reasoning and safety separately.
 
 ## Q35. ★ Teacher forcing?
 True previous tokens are inputs during training. BOS,I,love,AI predict I,love,AI,EOS. Training uses causal masks and parallel computation. Most causal LM classes shift labels internally.
@@ -196,7 +196,7 @@ True previous tokens are inputs during training. BOS,I,love,AI predict I,love,AI
 Teacher-forced prefixes differ from inference-generated prefixes; errors can accumulate. Corrective data, on-policy distillation and online RL may reduce mismatch. Measure full generation quality.
 
 ## Q37. ★ Temperature?
-$\operatorname{softmax}(z/T)$, T<1 sharpens, T>1 flattens. T=0 is typically implemented as greedy decoding. It doesn't alter weights or guarantee factuality.
+$\mathrm{softmax}(z/T)$, T<1 sharpens, T>1 flattens. T=0 is typically implemented as greedy decoding. It doesn't alter weights or guarantee factuality.
 
 ## Q38. Top-k?
 Retain k highest-scoring candidates and renormalize. [.4,.25,.15,.12,.08] at k=3 gives [.5,.3125,.1875].

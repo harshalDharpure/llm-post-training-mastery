@@ -10,7 +10,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q1627. How does Symmetric affine weight quantization work in practice?
 
-**Mechanism.** With $q_{\max}=127$, choose $s=\max_i\lvert w_i\rvert/127$ for a nonzero tensor. Encode with $q_i=\operatorname{clip}(\operatorname{round}(w_i/s),-127,127)$ and reconstruct $\widehat w_i=sq_i$.
+**Mechanism.** With $q_{\max}=127$, choose $s=\max_i\lvert w_i\rvert/127$ for a nonzero tensor. Encode with $q_i=\mathrm{clip}(\mathrm{round}(w_i/s),-127,127)$ and reconstruct $\widehat w_i=sq_i$.
 
 For weights [-1.27, 0.42, 0.80], the scale is 0.01, giving integer codes [-127, 42, 80] and the same reconstructed values in this idealized example. Other values round to the nearest representable level, introducing error; values outside a chosen clipped range saturate. Handle an all-zero tensor explicitly to avoid division by zero. Per-channel or per-group scales can reduce errors when ranges vary, at the cost of scale metadata and kernel complexity.
 
@@ -36,7 +36,7 @@ If most weights lie near zero but one is 100 times larger, a single scale for th
 
 ### Q1632. How does Asymmetric affine quantization work in practice?
 
-**Mechanism.** For scale $s$ and zero point $z$, use $q=\operatorname{clip}(\operatorname{round}(x/s)+z,q_{\min},q_{\max})$ and reconstruct $\widehat x=s(q-z)$. The integer code $z$ corresponds to real zero when it lies within range.
+**Mechanism.** For scale $s$ and zero point $z$, use $q=\mathrm{clip}(\mathrm{round}(x/s)+z,q_{\min},q_{\max})$ and reconstruct $\widehat x=s(q-z)$. The integer code $z$ corresponds to real zero when it lies within range.
 
 ### Q1633. For s=0.1 and z=10, what code represents 0.3?
 
@@ -338,7 +338,7 @@ If most weights lie near zero but one is 100 times larger, a single scale for th
 
 ## Deep-dive laboratory: affine quantization and effective bits
 
-Signed symmetric integer quantization uses $q=\operatorname{clip}(\operatorname{round}(w/s),q_{\min},q_{\max})$ and $\widehat w=sq$. The ideal in-range rounding error is at most $s/2$. Saturation can cause larger errors. For $128$ weights in groups of $32$, four-bit codes take $64$ bytes and four FP16 scales take $8$ bytes. The total is $72$ bytes, or $4.5$ bits per weight before padding and zero points.
+Signed symmetric integer quantization uses $q=\mathrm{clip}(\mathrm{round}(w/s),q_{\min},q_{\max})$ and $\widehat w=sq$. The ideal in-range rounding error is at most $s/2$. Saturation can cause larger errors. For $128$ weights in groups of $32$, four-bit codes take $64$ bytes and four FP16 scales take $8$ bytes. The total is $72$ bytes, or $4.5$ bits per weight before padding and zero points.
 
 ```mermaid
 flowchart LR

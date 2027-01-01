@@ -40,14 +40,14 @@ Use the Oral check column without notes at the end of each block. If you cannot 
 | Sequence probability | $P(x_{1:T})=\prod_{t=1}^{T}p(x_t\mid x_{<t})$ |
 | NLL | $\mathcal{L}_{\mathrm{NLL}}=-\sum_t\log p_t$ |
 | Softmax | $p_i=\dfrac{e^{z_i-m}}{\sum_j e^{z_j-m}},\quad m=\max_j z_j$ |
-| Log-sum-exp | $\operatorname{LSE}(z)=m+\log\sum_j e^{z_j-m}$ |
+| Log-sum-exp | $\mathrm{LSE}(z)=m+\log\sum_j e^{z_j-m}$ |
 | CE gradient | $\dfrac{\partial\mathcal{L}_{\mathrm{CE}}}{\partial z_i}=p_i-y_i$ |
 | Entropy | $H(P)=-\sum_i p_i\log p_i$ |
 | KL | $D_{\mathrm{KL}}(P\Vert Q)=\sum_i p_i\log\dfrac{p_i}{q_i}$ |
 | Cross-entropy identity | $H(P,Q)=H(P)+D_{\mathrm{KL}}(P\Vert Q)$ |
-| Perplexity | $\operatorname{PPL}=\exp\!\left(-\dfrac{1}{N}\sum_{t=1}^{N}\log p_t\right)$ |
+| Perplexity | $\mathrm{PPL}=\exp\!\left(-\dfrac{1}{N}\sum_{t=1}^{N}\log p_t\right)$ |
 | SFT | $\mathcal{L}_{\mathrm{SFT}}=-\dfrac{\sum_t m_t\log p_t}{\sum_t m_t}$ |
-| Attention | $\operatorname{softmax}\!\left(\dfrac{QK^\top}{\sqrt{d_h}}+M\right)V$ |
+| Attention | $\mathrm{softmax}\!\left(\dfrac{QK^\top}{\sqrt{d_h}}+M\right)V$ |
 | RoPE | $R_m^\top R_n=R_{n-m}$ |
 | RMSNorm | $y_i=\dfrac{\gamma_i x_i}{\sqrt{d^{-1}\sum_{j=1}^{d}x_j^2+\epsilon}}$ |
 | MHA weights | $4d^2$ |
@@ -61,11 +61,11 @@ Use the Oral check column without notes at the end of each block. If you cannot 
 | RM | $\mathcal{L}_{\mathrm{RM}}=-\log\sigma(r_{\mathrm{chosen}}-r_{\mathrm{rejected}})$ |
 | RLHF | $J(\theta)=\mathbb{E}_{y\sim\pi_\theta}[r(x,y)]-\beta D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})$ |
 | PPO ratio | $\rho_t=\dfrac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{old}}(a_t\mid s_t)}$ |
-| PPO clip | $\min\!\left(\rho_t A_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)$ |
+| PPO clip | $\min\!\left(\rho_t A_t,\mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)$ |
 | GAE | $\widehat A_t=\sum_{\ell\geq 0}(\gamma\lambda)^\ell\delta_{t+\ell}$ |
 | DPO margin | $\Delta=(\ell_{\theta,w}-\ell_{\theta,l})-(\ell_{\mathrm{ref},w}-\ell_{\mathrm{ref},l})$ |
 | DPO | $\mathcal{L}_{\mathrm{DPO}}=-\log\sigma(\beta\Delta)$ |
-| GRPO | $A_i=\dfrac{r_i-\operatorname{mean}(r)}{\operatorname{std}(r)+\epsilon}$ |
+| GRPO | $A_i=\dfrac{r_i-\mathrm{mean}(r)}{\mathrm{std}(r)+\epsilon}$ |
 | KD | $\mathcal{L}_{\mathrm{KD}}=(1-\alpha)\mathcal{L}_{\mathrm{CE}}+\alpha T^2 D_{\mathrm{KL}}(q_T\Vert p_T)$ |
 | Cosine | $\cos(a,b)=\dfrac{a^\top b}{\lVert a\rVert_2\lVert b\rVert_2}$ |
 | InfoNCE | $\mathcal{L}_{\mathrm{NCE}}=-\log\dfrac{e^{s_+/\tau}}{\sum_j e^{s_j/\tau}}$ |
@@ -103,7 +103,7 @@ In the formula sheet, $p_t$ is the probability of the target token and $m_t$ is 
 21. **Attention length.** Doubling $T$ quadruples dense attention pairs. Growing context from $8192$ to $131{,}072$ tokens multiplies length by $16$ and dense pairwise work by $16^2=256$ at fixed architecture.
 22. **Quantization.** An INT8 absolute maximum of $2.54$ gives $s=2.54/127=0.02$. For $x=0.31$, ties-to-even at the ideal ratio $15.5$ gives $q=16$. The reconstructed value is $0.32$, an absolute error of $0.01$.
 23. **Latency.** With $200$ outputs, $\mathrm{TTFT}=0.4\,\mathrm{s}$ and final latency $4.38\,\mathrm{s}$, $\mathrm{TPOT}=(4.38-0.4)/(200-1)=0.02\,\mathrm{s}$.
-24. **Pass@2.** For $n=10$ attempts and $c=3$ successes, $\widehat{\operatorname{pass@}2}=1-\binom{7}{2}/\binom{10}{2}=1-21/45\approx0.5333$.
+24. **Pass@2.** For $n=10$ attempts and $c=3$ successes, $\widehat{\mathrm{pass@}2}=1-\binom{7}{2}/\binom{10}{2}=1-21/45\approx0.5333$.
 25. **Evaluation uncertainty.** For $80$ correct of $100$, the approximate binomial standard error is $\sqrt{0.8(0.2)/100}=0.04$. The normal approximation gives $0.8\pm1.96(0.04)$, or about $[0.722,0.878]$. Use an interval appropriate to the sampling and comparison design.
 26. **F1.** With $\mathrm{TP}=80$, $\mathrm{FP}=20$ and $\mathrm{FN}=10$, $F_1=2(80)/(2(80)+20+10)\approx0.8421$.
 

@@ -109,7 +109,7 @@ If reward rises while human quality falls, suspect reward overoptimization or di
 The advantage estimates how much better an action was than a baseline. PPO compares the new policy with the **old rollout policy** using $\rho_t=\pi_\theta(a_t\mid s_t)/\pi_{old}(a_t\mid s_t)$ and maximizes
 
 $$
-E[\min(\rho_t A_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t)].
+E[\min(\rho_t A_t,\mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t)].
 $$
 
 For $A=2$, $\epsilon=0.2$ and $\rho=1.5$, the terms are 3.0 and 2.4, so the objective is 2.4. For $A=-2$ and $\rho=0.5$, the terms are -1.0 and -1.6, so the objective is -1.6. Clipping limits incentives in these directions; it is not a hard bound on the actual policy ratio or KL. The old policy in the ratio and the frozen reference used for KL are different concepts. Typical implementations also train a value model and may use entropy bonuses and generalized advantage estimation.
@@ -145,7 +145,7 @@ These are options rather than a fixed maturity ladder. Evaluate the simplest via
 
 ### Q14. How does GRPO calculate a learning signal?
 
-Sample several answers to the same prompt, score them, and compare each score with the group. One common illustrative advantage is $A_i=(r_i-\bar r)/(\operatorname{std}(r)+\epsilon)$; exact normalization, clipping and KL terms vary by implementation. For rewards [1, 0, 1, 0], population mean and standard deviation are 0.5, yielding approximately [1, -1, 1, -1] when epsilon is tiny. Sample-standard-deviation conventions produce different numbers. If all rewards match, the relative reward advantages are zero; other terms, such as a configured KL term, may still have gradients. GRPO typically avoids a separately trained critic, not the cost of multiple rollouts.
+Sample several answers to the same prompt, score them, and compare each score with the group. One common illustrative advantage is $A_i=(r_i-\bar r)/(\mathrm{std}(r)+\epsilon)$; exact normalization, clipping and KL terms vary by implementation. For rewards [1, 0, 1, 0], population mean and standard deviation are 0.5, yielding approximately [1, -1, 1, -1] when epsilon is tiny. Sample-standard-deviation conventions produce different numbers. If all rewards match, the relative reward advantages are zero; other terms, such as a configured KL term, may still have gradients. GRPO typically avoids a separately trained critic, not the cost of multiple rollouts.
 
 RLVR uses automatically checkable rewards, such as code tests or exact mathematical answers. An outcome verifier may reward a correct final answer without proving the reasoning is sound. A process reward evaluates intermediate steps but requires reliable step labels or checks. Guard against weak tests, parser exploits and solutions that game the verifier; keep hidden tests and human audits.
 
@@ -157,7 +157,7 @@ More practice: [DPO](18_DPO_Preference_Optimization.md), [GRPO](19_GRPO_RLVR_Rea
 
 Distillation trains a student to imitate a teacher, often to reduce inference cost. Sequence distillation trains on teacher-generated answers; logit distillation matches token distributions; feature distillation compares internal representations, sometimes through learned projections. Soft distributions convey information about alternatives that a one-hot target omits. They also transfer teacher mistakes and biases, so filter using reliable checks and evaluate independently.
 
-For compatible token vocabularies and aligned contexts, define $q_T=\operatorname{softmax}(z_{teacher}/T)$ and $p_T=\operatorname{softmax}(z_{student}/T)$. A common loss is
+For compatible token vocabularies and aligned contexts, define $q_T=\mathrm{softmax}(z_{teacher}/T)$ and $p_T=\mathrm{softmax}(z_{student}/T)$. A common loss is
 
 $$
 L=\alpha T^2D_{KL}(q_T\Vert p_T)+(1-\alpha)L_{CE}.
@@ -181,7 +181,7 @@ Define the target population, primary metric and minimum meaningful gain before 
 
 For paired comparisons, evaluate both models on the same examples. If 100 independent cases contain 20 where only B succeeds and 8 where only A succeeds, B's accuracy gain is 12 percentage points. The difference is based on paired outcomes, not two independent samples. Use paired bootstrap confidence intervals or an appropriate paired test; resample at the independent cluster level if cases share users or documents. The number alone does not establish significance or business importance.
 
-For generated code, $\operatorname{pass@k}=1-\binom{n-c}{k}/\binom nk$, for $n$ sampled outputs, $c$ passing, and $k\le n$, assuming a suitable sampling procedure. With $n=10,c=2,k=2$, pass@2 = $1-28/45=0.3778$. It estimates the probability of at least one passing sample, not the fraction of outputs that pass.
+For generated code, $\mathrm{pass@k}=1-\binom{n-c}{k}/\binom nk$, for $n$ sampled outputs, $c$ passing, and $k\le n$, assuming a suitable sampling procedure. With $n=10,c=2,k=2$, pass@2 = $1-28/45=0.3778$. It estimates the probability of at least one passing sample, not the fraction of outputs that pass.
 
 ### Q18. How should an LLM judge be used?
 

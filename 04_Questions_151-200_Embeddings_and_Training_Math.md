@@ -180,10 +180,10 @@ $g'=g\min(1,c/\lVert g\rVert_2)$. g=[3,4], norm5, threshold1→[.6,.8]. Clip aft
 $H(P)=-\sum p_i\log p_i$. Binary fair coin 1 bit=ln2 nats; deterministic entropy0. Fixed finite vocabulary uniform maximizes entropy. RL monitors entropy for exploration and overconcentration.
 
 ## Q192. ★ Cross-entropy decomposition?
-$H(P,Q)=H(P)+\operatorname{KL}(P\Vert Q)$. Since P fixed, minimizing CE equals minimizing forward KL. One-hot P has zero entropy, so NLL of correct outcome. Fundamental to SFT and KD.
+$H(P,Q)=H(P)+\mathrm{KL}(P\Vert Q)$. Since P fixed, minimizing CE equals minimizing forward KL. One-hot P has zero entropy, so NLL of correct outcome. Fundamental to SFT and KD.
 
 ## Q193. ★ KL divergence?
-$\operatorname{KL}(P\Vert Q)=\sum_i p_i\log(p_i/q_i)$, nonnegative, zero iff distributions equal (a.e.), asymmetric, not a metric. Infinite if positive P where Q=0. Used in KL-regularized RL, KD and policy drift.
+$\mathrm{KL}(P\Vert Q)=\sum_i p_i\log(p_i/q_i)$, nonnegative, zero iff distributions equal (a.e.), asymmetric, not a metric. Infinite if positive P where Q=0. Used in KL-regularized RL, KD and policy drift.
 
 ## Q194. ★ Numerical KL.
 For $P=(0.8,0.2)$ and $Q=(0.5,0.5)$, forward KL is $D_{\mathrm{KL}}(P\Vert Q)=0.8\ln(1.6)+0.2\ln(0.4)\approx0.192745$ nats. The reverse is $D_{\mathrm{KL}}(Q\Vert P)=0.5\ln(0.625)+0.5\ln(2.5)\approx0.223144$ nats.

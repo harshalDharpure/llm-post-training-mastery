@@ -112,7 +112,7 @@ Multiplying token ratios yields the sequence ratio, so a modest discrepancy at e
 
 ### Q897. How does clipped surrogate positive advantage work in practice?
 
-**Mechanism.** Maximize $\min(\rho_tA_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t)$. For $A_t>0$, the surrogate gain is capped when $\rho_t>1+\epsilon$.
+**Mechanism.** Maximize $\min(\rho_tA_t,\mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t)$. For $A_t>0$, the surrogate gain is capped when $\rho_t>1+\epsilon$.
 
 ### Q898. A=2,rho=1.6,eps=.2: surrogate?
 
@@ -246,7 +246,7 @@ The unclipped term is $1.6(2)=3.2$. With $\epsilon=0.2$, the clipped ratio is 1.
 
 ### Q927. How does explained variance of critic work in practice?
 
-**Mechanism.** Explained variance is $\operatorname{EV}=1-\dfrac{\operatorname{Var}(y-\widehat y)}{\operatorname{Var}(y)}$ for targets $y$ and predictions $\widehat y$. It is undefined when targets have zero variance.
+**Mechanism.** Explained variance is $\mathrm{EV}=1-\dfrac{\mathrm{Var}(y-\widehat y)}{\mathrm{Var}(y)}$ for targets $y$ and predictions $\widehat y$. It is undefined when targets have zero variance.
 
 ### Q928. Target variance4,residual variance1: EV?
 
@@ -463,7 +463,7 @@ The unclipped term is $1.6(2)=3.2$. With $\epsilon=0.2$, the clipped ratio is 1.
 For action $a_t$ at state $s_t$, use $\rho_t=\pi_\theta(a_t\mid s_t)/\pi_{\mathrm{old}}(a_t\mid s_t)=\exp(\ell_{\theta,t}-\ell_{\mathrm{old},t})$. The clipped objective is
 
 $$
-\mathcal J_{\mathrm{clip}}=\mathbb E_t\!\left[\min\!\left(\rho_tA_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)\right].
+\mathcal J_{\mathrm{clip}}=\mathbb E_t\!\left[\min\!\left(\rho_tA_t,\mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)\right].
 $$
 
 The old policy generated the rollout. The frozen reference anchors regularization and typically stays fixed across many rollouts.

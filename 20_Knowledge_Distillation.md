@@ -64,7 +64,7 @@ Teacher outputs can carry stable surface habits such as a long preamble or repea
 
 ### Q1212. How does soft-label logit distillation work in practice?
 
-**Mechanism.** Obtain detached teacher probabilities $p_T=\operatorname{softmax}(z_T/T)$ and student log probabilities $\log p_S=\operatorname{logsoftmax}(z_S/T)$. Compute forward KL on aligned valid target positions.
+**Mechanism.** Obtain detached teacher probabilities $p_T=\mathrm{softmax}(z_T/T)$ and student log probabilities $\log p_S=\mathrm{logsoftmax}(z_S/T)$. Compute forward KL on aligned valid target positions.
 
 ### Q1213. Teacher [.8,.2], student [.6,.4]: KL?
 
@@ -684,7 +684,7 @@ As $T$ grows, fixed finite logit differences become small after dividing by $T$,
 
 ## Deep-dive laboratory: temperature-scaled knowledge distillation
 
-For teacher logits $z_{\mathrm{teacher}}$ and student logits $z_{\mathrm{student}}$, use $q_T=\operatorname{softmax}(z_{\mathrm{teacher}}/T)$ and $p_T=\operatorname{softmax}(z_{\mathrm{student}}/T)$. A common objective is
+For teacher logits $z_{\mathrm{teacher}}$ and student logits $z_{\mathrm{student}}$, use $q_T=\mathrm{softmax}(z_{\mathrm{teacher}}/T)$ and $p_T=\mathrm{softmax}(z_{\mathrm{student}}/T)$. A common objective is
 
 $$
 \mathcal L_{\mathrm{KD}}=\alpha T^2D_{\mathrm{KL}}(q_T\Vert p_T)+(1-\alpha)\mathcal L_{\mathrm{CE}}(y,p_1).

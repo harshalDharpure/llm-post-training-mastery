@@ -59,7 +59,7 @@ def reward_pair_loss(chosen,rejected):
 KL-regularized objective:
 
 $$
-J(\theta)=E_{y\sim\pi_\theta}[r(x,y)]-\beta \operatorname{KL}(\pi_\theta\Vert \pi_{ref}).
+J(\theta)=E_{y\sim\pi_\theta}[r(x,y)]-\beta \mathrm{KL}(\pi_\theta\Vert \pi_{ref}).
 $$
 
 At sampled token, logπ(a|s)−logπ_ref(a|s) is a sample estimate; may be negative individually; expected KL nonnegative. Sequence KL sums conditional expected KL over states. Reference penalty balances improvement and drift. Reference-free variants exist. Use exact direction and normalization when describing metrics.
@@ -74,7 +74,7 @@ $$
 Clipped surrogate to maximize:
 
 $$
-L_{clip}=E_t[\min(\rho_tA_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t)].
+L_{clip}=E_t[\min(\rho_tA_t,\mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t)].
 $$
 
 For $A=1$, $\rho=1.5$ and $\epsilon=0.2$, the surrogate is $\min(1.5,1.2)=1.2$. For $A=-1$ and $\rho=0.5$ with the same $\epsilon$, it is $\min(-0.5,-0.8)=-0.8$. Clipping caps the surrogate's incentive in the favorable direction. The actual ratio and KL can still move beyond the clipping range.
@@ -100,7 +100,7 @@ Reward mean/std (overall and task slices), external score, KL, clip fraction, po
 Generate G responses for same prompt. Score each reward r_i and calculate relative advantages:
 
 $$
-A_i=(r_i-\bar r)/(\operatorname{std}(r)+\varepsilon).
+A_i=(r_i-\bar r)/(\mathrm{std}(r)+\varepsilon).
 $$
 
 Using population sd, rewards [1,0,1,0] have mean .5, sd .5, advantages ≈[1,-1,1,-1]. Uses group baseline instead of learned critic. One illustrative original-style objective averages clipped policy surrogate over tokens within responses and optionally subtracts reference KL. Token weighting, clipping, KL estimator and importance sampling vary by implementation.
@@ -206,7 +206,7 @@ The **old policy** generated the rollout and supplies the denominator of the PPO
 
 ### Work through PPO clipping for both signs of advantage.
 
-For $\epsilon=0.2$, the surrogate is $\min(\rho A,\operatorname{clip}(\rho,0.8,1.2)A)$. If $A=2$ and $\rho=1.5$, the terms are 3.0 and 2.4, yielding 2.4. If $A=-2$ and $\rho=0.5$, they are -1.0 and -1.6, yielding -1.6. The minimum acts differently depending on the sign; clipping curbs incentive for excessive movement in the beneficial direction. It does not impose a hard bound on the final ratio or KL divergence. Track actual KL, clip fraction and independent task quality.
+For $\epsilon=0.2$, the surrogate is $\min(\rho A,\mathrm{clip}(\rho,0.8,1.2)A)$. If $A=2$ and $\rho=1.5$, the terms are 3.0 and 2.4, yielding 2.4. If $A=-2$ and $\rho=0.5$, they are -1.0 and -1.6, yielding -1.6. The minimum acts differently depending on the sign; clipping curbs incentive for excessive movement in the beneficial direction. It does not impose a hard bound on the final ratio or KL divergence. Track actual KL, clip fraction and independent task quality.
 
 ### What happens when all GRPO responses have the same reward?
 

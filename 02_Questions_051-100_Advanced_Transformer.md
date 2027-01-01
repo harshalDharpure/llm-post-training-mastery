@@ -236,7 +236,7 @@ flowchart TD
 A sparse mixture-of-experts Transformer commonly replaces a dense feed-forward sublayer with a router and multiple feed-forward experts. The router chooses one or more experts per token, then the outputs are combined. Attention and other layers can remain shared. More available experts raise total capacity, while routing, expert load balance and device transfers affect the real cost of using that capacity.
 
 ## Q82. ★ MoE routing math?
-For token representation $x$, compute router logits $z=W_r x$ and probabilities $p=\operatorname{softmax}(z)$. Select $S=\operatorname{TopK}(p,k)$ and combine the outputs as $y=\sum_{i\in S}g_i E_i(x)$. Some implementations renormalize the selected weights $g_i$. Track routing statistics and the balancing objective.
+For token representation $x$, compute router logits $z=W_r x$ and probabilities $p=\mathrm{softmax}(z)$. Select $S=\mathrm{TopK}(p,k)$ and combine the outputs as $y=\sum_{i\in S}g_i E_i(x)$. Some implementations renormalize the selected weights $g_i$. Track routing statistics and the balancing objective.
 
 If router probabilities are [0.6,0.3,0.1] and top-2 routing renormalizes the chosen weights, the first two expert outputs receive weights $2/3$ and $1/3$. Other designs may keep the original selected probabilities. Validate which implementation runs, because renormalization, capacity enforcement and dropped assignments change the output and gradient behavior.
 
@@ -324,7 +324,7 @@ Subtract max m before exponentiating. [1000,1001,1002] →[-2,-1,0]→[.09003,.2
 Softmax is invariant to adding a constant to all logits because the common factor cancels between numerator and denominator. For [1000,1001,1002], subtracting 1002 makes the largest exponential 1, preventing overflow. If every position is masked to minus infinity, the row has no valid probability distribution. Define how the kernel or caller handles that case.
 
 ## Q96. ★ Log-sum-exp?
-$\operatorname{LSE}(z)=m+\log\sum_i e^{z_i-m}$; log-softmax=z−LSE. Prefer F.log_softmax(logits.float(),dim=-1) and DPO -F.logsigmoid(beta*margin) over logarithms of separately computed probabilities.
+$\mathrm{LSE}(z)=m+\log\sum_i e^{z_i-m}$; log-softmax=z−LSE. Prefer F.log_softmax(logits.float(),dim=-1) and DPO -F.logsigmoid(beta*margin) over logarithms of separately computed probabilities.
 
 For logits [1,2], the log-normalizer is $2+\ln(1+e^{-1})\approx2.3133$, so the less likely token has log-probability about -1.3133. Summing such log probabilities preserves numerical range across long completions. In DPO, use stable log-sigmoid or softplus on the margin to avoid a separate probability calculation rounding to zero before the logarithm.
 

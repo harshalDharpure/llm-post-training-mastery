@@ -341,7 +341,7 @@ abla_\theta\log p_\theta$, the Fisher information is $F=\mathbb E[ss^\top]$. Und
 
 ## Deep-dive laboratory: stable optimization
 
-**Derivation.** For supervised positions $S$ and logits $z$, let $p=\operatorname{softmax}(z)$. At a position with class label $y$, $\mathcal L=\operatorname{LSE}(z)-z_y$ and $\partial\mathcal L/\partial z_j=p_j-\mathbf{1}_{j=y}$. Sum contributions and divide by $\lvert S\rvert$ for a token mean. Global norm clipping uses $g'=g\min(1,c/\lVert g\rVert_2)$. Adam's first and second moments follow
+**Derivation.** For supervised positions $S$ and logits $z$, let $p=\mathrm{softmax}(z)$. At a position with class label $y$, $\mathcal L=\mathrm{LSE}(z)-z_y$ and $\partial\mathcal L/\partial z_j=p_j-\mathbf{1}_{j=y}$. Sum contributions and divide by $\lvert S\rvert$ for a token mean. Global norm clipping uses $g'=g\min(1,c/\lVert g\rVert_2)$. Adam's first and second moments follow
 
 $$
 \begin{aligned}

@@ -40,7 +40,7 @@ The factors have $8\times4096=32,768$ and $3072\times8=24,576$ parameters. Their
 
 ### Q532. How does rank and expressivity work in practice?
 
-**Mechanism.** The product obeys $\operatorname{rank}(BA)\le r$ and the trainable count is $r(d_{\mathrm{in}}+d_{\mathrm{out}})$. Increasing rank enlarges the family of representable updates.
+**Mechanism.** The product obeys $\mathrm{rank}(BA)\le r$ and the trainable count is $r(d_{\mathrm{in}}+d_{\mathrm{out}})$. Increasing rank enlarges the family of representable updates.
 
 ### Q533. Rank8→32 for same projection increases parameter count how much?
 

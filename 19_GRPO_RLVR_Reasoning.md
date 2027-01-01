@@ -14,7 +14,7 @@ The group supplies a prompt-specific baseline: responses scoring above their pee
 
 **Mechanism.** Sample G responses, compute reward statistics per group, normalize and optimize masked clipped policy objective; optional reference KL.
 
-A common illustration is $A_i=(r_i-\bar r)/(\operatorname{std}(r)+\epsilon)$, then apply those advantages to the generated response tokens in a policy objective. Implementations differ in standard-deviation convention, loss aggregation, clipping and KL handling, so inspect the actual trainer. For rewards [2,0,2,0], the population mean is 1 and standard deviation is 1, producing [1,-1,1,-1] before epsilon.
+A common illustration is $A_i=(r_i-\bar r)/(\mathrm{std}(r)+\epsilon)$, then apply those advantages to the generated response tokens in a policy objective. Implementations differ in standard-deviation convention, loss aggregation, clipping and KL handling, so inspect the actual trainer. For rewards [2,0,2,0], the population mean is 1 and standard deviation is 1, producing [1,-1,1,-1] before epsilon.
 
 ### Q1103. Rewards [2,0,2,0], population std?
 
@@ -66,7 +66,7 @@ Check raw model answers and individual reward components. If known-good answers 
 
 ### Q1112. How does reward standardization in GRPO work in practice?
 
-**Mechanism.** A common group advantage is $A_i=(r_i-\overline r)/(\operatorname{std}(r)+\epsilon)$. Check the chosen sample or population standard deviation and the trainer's normalization variant.
+**Mechanism.** A common group advantage is $A_i=(r_i-\overline r)/(\mathrm{std}(r)+\epsilon)$. Check the chosen sample or population standard deviation and the trainer's normalization variant.
 
 ### Q1113. Rewards [0,1,2], population std√(2/3): advantages?
 
@@ -459,7 +459,7 @@ Check raw model answers and individual reward components. If known-good answers 
 GRPO generates a group of completions for each prompt and uses their rewards to estimate relative advantages. A common normalization is
 
 $$
-A_i=\frac{r_i-\overline r}{\operatorname{std}(r)+\epsilon}.
+A_i=\frac{r_i-\overline r}{\mathrm{std}(r)+\epsilon}.
 $$
 
 Group standardization, token or sequence reduction, KL and clipping can differ across implementations. Record the exact training objective in an experiment.

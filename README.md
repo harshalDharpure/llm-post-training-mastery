@@ -132,7 +132,7 @@ $$
 With policy ratio $\rho_t$, advantage $A_t$, and clipping threshold $\epsilon$, the actor maximizes:
 
 $$
-\mathbb E_t\left[\min\left(\rho_t A_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)\right]
+\mathbb E_t\left[\min\left(\rho_t A_t,\mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)\right]
 $$
 
 ### Knowledge distillation

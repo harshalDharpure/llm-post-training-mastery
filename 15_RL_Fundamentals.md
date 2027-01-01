@@ -32,7 +32,7 @@ Five complementary angles per topic: fundamentals, mechanism, application, diagn
 
 ### Q682. How does policy distribution work in practice?
 
-**Mechanism.** For ordinary sampling, $\pi_\theta(a\mid s)=\operatorname{softmax}(z_\theta(s))_a$. Sampling filters such as top-k can change the action distribution actually used for rollouts.
+**Mechanism.** For ordinary sampling, $\pi_\theta(a\mid s)=\mathrm{softmax}(z_\theta(s))_a$. Sampling filters such as top-k can change the action distribution actually used for rollouts.
 
 ### Q683. Logits [0,0,0]: action probabilities?
 

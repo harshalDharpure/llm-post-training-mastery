@@ -18,7 +18,7 @@ For each response, teacher-force its tokens and sum their conditional log probab
 
 ### Q978. Policy chosen -3,rejected -5; ref -4,-4; beta .2: loss?
 
-**Scenario / numerical.** The unscaled margin is $2$, and $\operatorname{softplus}(-0.4)\approx0.513015$ nats.
+**Scenario / numerical.** The unscaled margin is $2$, and $\mathrm{softplus}(-0.4)\approx0.513015$ nats.
 
 Step by step: policy gap is $-3-(-5)=2$; reference gap is $-4-(-4)=0$; the scaled margin is $0.2(2-0)=0.4$. Thus $-\ln\sigma(0.4)=\ln(1+e^{-0.4})\approx0.5130$. A negative margin gives loss above $\ln2$, indicating the policy favors the rejected answer relative to its reference more than desired.
 
@@ -368,7 +368,7 @@ Check tokenizer/model compatibility, completion lengths, masks and nonfinite log
 
 ### Q1053. Chosen avg -1,rejected -1.5,beta2,gamma.5: logit?
 
-**Scenario / numerical.** The scaled margin is $2(0.5)-0.5=0.5$, so $\operatorname{softplus}(-0.5)\approx0.474077$.
+**Scenario / numerical.** The scaled margin is $2(0.5)-0.5=0.5$, so $\mathrm{softplus}(-0.5)\approx0.474077$.
 
 ### Q1054. Why average logprob changes ranking?
 

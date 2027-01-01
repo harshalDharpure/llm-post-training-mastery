@@ -90,7 +90,7 @@ Adding a shared offset leaves pairwise differences unchanged. Scaling scores cha
 
 ### Q767. How does pairwise reward loss work in practice?
 
-**Mechanism.** With margin $m=r_w-r_l$, the loss is $\operatorname{softplus}(-m)$. Its margin derivative is $-\sigma(-m)$.
+**Mechanism.** With margin $m=r_w-r_l$, the loss is $\mathrm{softplus}(-m)$. Its margin derivative is $-\sigma(-m)$.
 
 ### Q768. At margin0, loss and derivative?
 
@@ -568,7 +568,7 @@ Adding a shared offset leaves pairwise differences unchanged. Scaling scores cha
 
 ## Deep-dive laboratory: reward modeling and the reference policy
 
-Bradley–Terry modeling uses $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$. Its loss is $\operatorname{softplus}(-(r_w-r_l))$. Adding the same constant to both scores leaves comparisons unchanged. Use independent checks for calibration and robustness.
+Bradley–Terry modeling uses $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$. Its loss is $\mathrm{softplus}(-(r_w-r_l))$. Adding the same constant to both scores leaves comparisons unchanged. Use independent checks for calibration and robustness.
 
 A common KL-regularized RL objective is
 

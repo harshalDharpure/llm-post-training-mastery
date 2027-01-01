@@ -50,7 +50,7 @@ Higher T exposes alternatives (dark knowledge); too high makes distribution near
 ### A3. Distillation loss and T²
 
 $$
-L=(1-\alpha)L_{CE}(y,p_S)+\alpha T^2 \operatorname{KL}(p_T^{(T)}\Vert p_S^{(T)}).
+L=(1-\alpha)L_{CE}(y,p_S)+\alpha T^2 \mathrm{KL}(p_T^{(T)}\Vert p_S^{(T)}).
 $$
 
 The cross-entropy uses hard targets at ordinary temperature. For student logit $z_{S,i}$, the unscaled soft KL gradient is $(p_{S,i}^{(T)}-p_{T,i}^{(T)})/T$. At high temperature the softened probability difference can shrink approximately as $1/T$, giving a gradient of order $1/T^2$. The conventional multiplier $T^2$ compensates for that effect.
@@ -170,10 +170,10 @@ Public benchmark versions, contamination and scoring protocols matter. Never cla
 - Accuracy = correct/N; exact match compares normalized references, often too restrictive.
 - Precision is $P=\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$, recall is $R=\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$, and their harmonic mean is $F_1=2PR/(P+R)$. With $80$ true positives, $20$ false positives and $10$ false negatives, these are $0.8$, $0.8889$ and $0.8421$.
 - ROUGE overlaps n-grams/longest common subsequence; BLEU uses clipped precision and brevity penalty; BERTScore uses contextual similarities. Surface metrics do not establish correctness.
-- Perplexity is $\operatorname{PPL}=\exp(\overline{\mathcal L}_{\mathrm{NLL}})$. Use a direct task metric for generated answers.
+- Perplexity is $\mathrm{PPL}=\exp(\overline{\mathcal L}_{\mathrm{NLL}})$. Use a direct task metric for generated answers.
 - Win rate = wins/(comparisons) or wins + .5 ties divided by total, state convention.
 - pass@k unbiased estimator from n generated samples with c successes: $1-\binom{n-c}{k}/\binom{n}{k}$, k≤n. For n=10,c=3,k=2, 1−21/45=.53333. Report sampling budget and decoding settings.
-- Mean reciprocal rank is $\operatorname{MRR}=N^{-1}\sum_i 1/r_i$, where $r_i$ is the first relevant rank and missing results contribute zero. Recall at $K$ measures the fraction of relevant items retrieved within the first $K$ results. nDCG uses discounted, graded relevance.
+- Mean reciprocal rank is $\mathrm{MRR}=N^{-1}\sum_i 1/r_i$, where $r_i$ is the first relevant rank and missing results contribute zero. Recall at $K$ measures the fraction of relevant items retrieved within the first $K$ results. nDCG uses discounted, graded relevance.
 - Brier score=mean squared probability error; ECE weighted bin calibration gap.
 - Reliability: track hallucination/unsupported claim rate, groundedness, refusal precision and task-level successful completion. Specify denominator and human rubric.
 
