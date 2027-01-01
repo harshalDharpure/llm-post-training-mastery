@@ -35,46 +35,245 @@ Use the Oral check column without notes at the end of each block. If you cannot 
 
 ## B. Formula sheet — reproduce on whiteboard
 
-| Concept | Formula |
-|---|---|
-| Sequence probability | $P(x_{1:T})=\prod_{t=1}^{T}p(x_t\mid x_{<t})$ |
-| NLL | $\mathcal{L}_{\mathrm{NLL}}=-\sum_t\log p_t$ |
-| Softmax | $p_i=\dfrac{e^{z_i-m}}{\sum_j e^{z_j-m}},\quad m=\max_j z_j$ |
-| Log-sum-exp | $\mathrm{LSE}(z)=m+\log\sum_j e^{z_j-m}$ |
-| CE gradient | $\dfrac{\partial\mathcal{L}_{\mathrm{CE}}}{\partial z_i}=p_i-y_i$ |
-| Entropy | $H(P)=-\sum_i p_i\log p_i$ |
-| KL | $D_{\mathrm{KL}}(P\Vert Q)=\sum_i p_i\log\dfrac{p_i}{q_i}$ |
-| Cross-entropy identity | $H(P,Q)=H(P)+D_{\mathrm{KL}}(P\Vert Q)$ |
-| Perplexity | $\mathrm{PPL}=\exp\!\left(-\dfrac{1}{N}\sum_{t=1}^{N}\log p_t\right)$ |
-| SFT | $\mathcal{L}_{\mathrm{SFT}}=-\dfrac{\sum_t m_t\log p_t}{\sum_t m_t}$ |
-| Attention | $\mathrm{softmax}\!\left(\dfrac{QK^\top}{\sqrt{d_h}}+M\right)V$ |
-| RoPE | $R_m^\top R_n=R_{n-m}$ |
-| RMSNorm | $y_i=\dfrac{\gamma_i x_i}{\sqrt{d^{-1}\sum_{j=1}^{d}x_j^2+\epsilon}}$ |
-| MHA weights | $4d^2$ |
-| SwiGLU weights | $3d\,d_{\mathrm{ff}}$ |
-| LoRA | $W_{\mathrm{eff}}=W_0+\dfrac{\alpha}{r}BA$ |
-| LoRA params | $r(d_{\mathrm{in}}+d_{\mathrm{out}})$ |
-| Effective batch | $B_{\mathrm{eff}}=B_{\mathrm{micro}}\,G_{\mathrm{accum}}\,N_{\mathrm{DP}}$ |
-| Gradient clipping | $g_{\mathrm{clip}}=g\min\!\left(1,\dfrac{c}{\lVert g\rVert_2}\right)$ |
-| Adam | $\theta_{t+1}=\theta_t-\eta\dfrac{\widehat m_t}{\sqrt{\widehat v_t}+\epsilon}$ |
-| AdamW | $\theta_{t+1}=(1-\eta\lambda)\theta_t-\eta\dfrac{\widehat m_t}{\sqrt{\widehat v_t}+\epsilon}$ |
-| RM | $\mathcal{L}_{\mathrm{RM}}=-\log\sigma(r_{\mathrm{chosen}}-r_{\mathrm{rejected}})$ |
-| RLHF | $J(\theta)=\mathbb{E}_{y\sim\pi_\theta}[r(x,y)]-\beta D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})$ |
-| PPO ratio | $\rho_t=\dfrac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{old}}(a_t\mid s_t)}$ |
-| PPO clip | $\min\!\left(\rho_t A_t,\mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)$ |
-| GAE | $\widehat A_t=\sum_{\ell\geq 0}(\gamma\lambda)^\ell\delta_{t+\ell}$ |
-| DPO margin | $\Delta=(\ell_{\theta,w}-\ell_{\theta,l})-(\ell_{\mathrm{ref},w}-\ell_{\mathrm{ref},l})$ |
-| DPO | $\mathcal{L}_{\mathrm{DPO}}=-\log\sigma(\beta\Delta)$ |
-| GRPO | $A_i=\dfrac{r_i-\mathrm{mean}(r)}{\mathrm{std}(r)+\epsilon}$ |
-| KD | $\mathcal{L}_{\mathrm{KD}}=(1-\alpha)\mathcal{L}_{\mathrm{CE}}+\alpha T^2 D_{\mathrm{KL}}(q_T\Vert p_T)$ |
-| Cosine | $\cos(a,b)=\dfrac{a^\top b}{\lVert a\rVert_2\lVert b\rVert_2}$ |
-| InfoNCE | $\mathcal{L}_{\mathrm{NCE}}=-\log\dfrac{e^{s_+/\tau}}{\sum_j e^{s_j/\tau}}$ |
-| KV bytes | $M_{\mathrm{KV}}=2LH_{\mathrm{KV}}d_h\,s\sum_b T_b$ |
-| Raw weights | $M_{\mathrm{weights}}=N_{\mathrm{params}}\dfrac{b_{\mathrm{weight}}}{8}$ |
-| Roofline | $P_{\mathrm{bound}}=\min(P_{\mathrm{peak}},\,\mathrm{BW}\cdot I)$ |
-| Dense pretraining FLOPs | $C\approx 6ND$ |
-| pass@k | $1-\dfrac{\binom{n-c}{k}}{\binom{n}{k}}$ |
-| F1 | $F_1=\dfrac{2PR}{P+R}$ |
+### Language modeling and loss
+
+**Sequence probability**
+
+```math
+P(x_{1:T})=\prod_{t=1}^{T}p(x_t\mid x_{<t})
+```
+
+**Negative log-likelihood (NLL)**
+
+```math
+\mathcal{L}_{\mathrm{NLL}}=-\sum_t\log p_t
+```
+
+**Softmax**
+
+```math
+p_i=\dfrac{e^{z_i-m}}{\sum_j e^{z_j-m}},\quad m=\max_j z_j
+```
+
+**Log-sum-exp**
+
+```math
+\mathrm{LSE}(z)=m+\log\sum_j e^{z_j-m}
+```
+
+**Cross-entropy gradient**
+
+```math
+\dfrac{\partial\mathcal{L}_{\mathrm{CE}}}{\partial z_i}=p_i-y_i
+```
+
+**Entropy**
+
+```math
+H(P)=-\sum_i p_i\log p_i
+```
+
+**KL divergence**
+
+```math
+D_{\mathrm{KL}}(P\Vert Q)=\sum_i p_i\log\dfrac{p_i}{q_i}
+```
+
+**Cross-entropy identity**
+
+```math
+H(P,Q)=H(P)+D_{\mathrm{KL}}(P\Vert Q)
+```
+
+**Perplexity**
+
+```math
+\mathrm{PPL}=\exp\!\left(-\dfrac{1}{N}\sum_{t=1}^{N}\log p_t\right)
+```
+
+**SFT**
+
+```math
+\mathcal{L}_{\mathrm{SFT}}=-\dfrac{\sum_t m_t\log p_t}{\sum_t m_t}
+```
+
+### Transformer architecture
+
+**Attention**
+
+```math
+\mathrm{softmax}\!\left(\dfrac{QK^\top}{\sqrt{d_h}}+M\right)V
+```
+
+**RoPE**
+
+```math
+R_m^\top R_n=R_{n-m}
+```
+
+**RMSNorm**
+
+```math
+y_i=\dfrac{\gamma_i x_i}{\sqrt{d^{-1}\sum_{j=1}^{d}x_j^2+\epsilon}}
+```
+
+**MHA weights**
+
+```math
+4d^2
+```
+
+**SwiGLU weights**
+
+```math
+3d\,d_{\mathrm{ff}}
+```
+
+### Fine-tuning and optimization
+
+**LoRA**
+
+```math
+W_{\mathrm{eff}}=W_0+\dfrac{\alpha}{r}BA
+```
+
+**LoRA parameter count**
+
+```math
+r(d_{\mathrm{in}}+d_{\mathrm{out}})
+```
+
+**Effective batch**
+
+```math
+B_{\mathrm{eff}}=B_{\mathrm{micro}}\,G_{\mathrm{accum}}\,N_{\mathrm{DP}}
+```
+
+**Gradient clipping**
+
+```math
+g_{\mathrm{clip}}=g\min\!\left(1,\dfrac{c}{\lVert g\rVert_2}\right)
+```
+
+**Adam**
+
+```math
+\theta_{t+1}=\theta_t-\eta\dfrac{\widehat m_t}{\sqrt{\widehat v_t}+\epsilon}
+```
+
+**AdamW**
+
+```math
+\theta_{t+1}=(1-\eta\lambda)\theta_t-\eta\dfrac{\widehat m_t}{\sqrt{\widehat v_t}+\epsilon}
+```
+
+### Reward modeling and preference optimization
+
+**Reward model loss (RM)**
+
+```math
+\mathcal{L}_{\mathrm{RM}}=-\log\sigma(r_{\mathrm{chosen}}-r_{\mathrm{rejected}})
+```
+
+**RLHF objective**
+
+```math
+J(\theta)=\mathbb{E}_{y\sim\pi_\theta}[r(x,y)]-\beta D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})
+```
+
+**PPO ratio**
+
+```math
+\rho_t=\dfrac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{old}}(a_t\mid s_t)}
+```
+
+**PPO clipped objective**
+
+```math
+\min\!\left(\rho_t A_t,\mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)A_t\right)
+```
+
+**GAE**
+
+```math
+\widehat A_t=\sum_{\ell\geq 0}(\gamma\lambda)^\ell\delta_{t+\ell}
+```
+
+**DPO margin**
+
+```math
+\Delta=(\ell_{\theta,w}-\ell_{\theta,l})-(\ell_{\mathrm{ref},w}-\ell_{\mathrm{ref},l})
+```
+
+**DPO**
+
+```math
+\mathcal{L}_{\mathrm{DPO}}=-\log\sigma(\beta\Delta)
+```
+
+**GRPO**
+
+```math
+A_i=\dfrac{r_i-\mathrm{mean}(r)}{\mathrm{std}(r)+\epsilon}
+```
+
+### Distillation and embeddings
+
+**Knowledge distillation (KD)**
+
+```math
+\mathcal{L}_{\mathrm{KD}}=(1-\alpha)\mathcal{L}_{\mathrm{CE}}+\alpha T^2 D_{\mathrm{KL}}(q_T\Vert p_T)
+```
+
+**Cosine similarity**
+
+```math
+\cos(a,b)=\dfrac{a^\top b}{\lVert a\rVert_2\lVert b\rVert_2}
+```
+
+**InfoNCE**
+
+```math
+\mathcal{L}_{\mathrm{NCE}}=-\log\dfrac{e^{s_+/\tau}}{\sum_j e^{s_j/\tau}}
+```
+
+### Inference and evaluation
+
+**KV cache size in bytes**
+
+```math
+M_{\mathrm{KV}}=2LH_{\mathrm{KV}}d_h\,s\sum_b T_b
+```
+
+**Raw weights**
+
+```math
+M_{\mathrm{weights}}=N_{\mathrm{params}}\dfrac{b_{\mathrm{weight}}}{8}
+```
+
+**Roofline**
+
+```math
+P_{\mathrm{bound}}=\min(P_{\mathrm{peak}},\,\mathrm{BW}\cdot I)
+```
+
+**Dense pretraining FLOPs**
+
+```math
+C\approx 6ND
+```
+
+**pass@k**
+
+```math
+1-\dfrac{\binom{n-c}{k}}{\binom{n}{k}}
+```
+
+**F1**
+
+```math
+F_1=\dfrac{2PR}{P+R}
+```
 
 In the formula sheet, $p_t$ is the probability of the target token and $m_t$ is its loss mask. For DPO, $\ell_{\theta,w}$ and $\ell_{\theta,l}$ are the policy’s chosen and rejected completion log probabilities. The reference scores use the same prompts and completions. Distillation uses teacher probabilities $q_T$ and student probabilities $p_T$ at temperature $T$. KV size uses $s$ bytes per cache value, and raw weight size uses $b_{\mathrm{weight}}$ bits per parameter.
 
