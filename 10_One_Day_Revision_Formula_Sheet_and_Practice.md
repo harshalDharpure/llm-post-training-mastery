@@ -339,22 +339,22 @@ Answer aloud with definition, formula, mechanism, failure mode, and concrete exa
 |---:|---|---|
 | 1 | Full post-training lifecycle | Q6, Course 3 |
 | 2 | Pretraining vs continued vs SFT | Q7–9 |
-| 3 | Derive SFT objective | Course 3 §2 |
-| 4 | LoRA math | Course 3 §3 |
-| 5 | QLoRA NF4 double quant | Course 3 §3 |
+| 3 | Derive SFT objective | [Course 3, Section 2](07_Course_Post_Training_Nexusflow_UW.md#2-supervised-fine-tuning-sft) |
+| 4 | LoRA math | [Course 3, Section 3](07_Course_Post_Training_Nexusflow_UW.md#3-lora-and-qlora-mathematics) |
+| 5 | QLoRA NF4 double quant | [Course 3, Section 3](07_Course_Post_Training_Nexusflow_UW.md#3-lora-and-qlora-mathematics) |
 | 6 | Tune 7B limited memory | Recruiter C5 |
-| 7 | SFT data pipeline | Course 3 §2 |
-| 8 | RLHF end to end | Course 4 §2 |
-| 9 | Reward model training | Course 4 §2 |
-| 10 | Bradley-Terry | Course 4 §2 |
-| 11 | KL in RLHF | Course 4 §2 |
-| 12 | PPO clipped objective | Course 4 §3 |
-| 13 | Actor critic RM reference roles | Course 4 §2 |
-| 14 | DPO loss | Course 3 §5 |
+| 7 | SFT data pipeline | [Course 3, Section 2](07_Course_Post_Training_Nexusflow_UW.md#2-supervised-fine-tuning-sft) |
+| 8 | RLHF end to end | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
+| 9 | Reward model training | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
+| 10 | Bradley-Terry | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
+| 11 | KL in RLHF | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
+| 12 | PPO clipped objective | [Course 4, Section 3](08_Course_Fine_Tuning_RL_AMD.md#3-ppo--proximal-policy-optimization) |
+| 13 | Actor critic RM reference roles | [Course 4, Section 2](08_Course_Fine_Tuning_RL_AMD.md#2-rlhf-pipeline) |
+| 14 | DPO loss | [Course 3, Section 5](07_Course_Post_Training_Nexusflow_UW.md#5-dpo-derivation-and-numerical-example) |
 | 15 | DPO vs PPO | Course 3/4 |
-| 16 | GRPO why no critic | Course 4 §4 |
-| 17 | RLVR | Course 4 §4 |
-| 18 | Reward hacking | Course 4 §5 |
+| 16 | GRPO why no critic | [Course 4, Section 4](08_Course_Fine_Tuning_RL_AMD.md#4-grpo--group-relative-policy-optimization) |
+| 17 | RLVR | [Course 4, Section 4](08_Course_Fine_Tuning_RL_AMD.md#4-grpo--group-relative-policy-optimization) |
+| 18 | Reward hacking | [Course 4, Section 5](08_Course_Fine_Tuning_RL_AMD.md#5-failure-modes-and-mitigations) |
 | 19 | KD math | Recruiter A2–3 |
 | 20 | Temperature and T² | Recruiter A2–3 |
 | 21 | Distill 70B→7B | Recruiter A6 |
@@ -362,9 +362,9 @@ Answer aloud with definition, formula, mechanism, failure mode, and concrete exa
 | 23 | Catastrophic forgetting | Q43; Course 3/4; Recruiter C2 |
 | 24 | Ablation design | Recruiter B4 |
 | 25 | Loss down score down | Q43, Q149 |
-| 26 | PagedAttention/batching | Course 2 §3 |
+| 26 | PagedAttention/batching | [Course 2, Section 3](06_Course_Fast_Efficient_vLLM_RedHat.md#3-pagedattention-and-continuous-batching) |
 | 27 | Training/inference memory | Q46,Q67; Course 4 |
-| 28 | Quantization and quality | Course 2 §5 |
+| 28 | Quantization and quality | [Course 2, Section 5](06_Course_Fast_Efficient_vLLM_RedHat.md#5-quantization-and-compression) |
 | 29 | Reduce hallucinations | Course 1 |
 | 30 | Build complete platform | Q100, Recruiter C1 |
 

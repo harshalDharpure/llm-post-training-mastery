@@ -100,7 +100,7 @@ The policy generates text, the reward model scores it, the reference supplies a 
 
 ### Q10. How is a reward model trained? What can go wrong?
 
-For chosen $y_w$ and rejected $y_l$, Bradley–Terry models $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$, giving loss $-\log\sigma(r_w-r_l)$. If rewards are 2 and 0, predicted preference probability is 0.8808 and loss 0.1269. The scores are relative: adding the same constant to both scores changes neither prediction nor loss. The model learns annotator preferences, which may disagree with truth or contain length and style bias.
+For chosen $y_w$ and rejected $y_l$, Bradley–Terry models $P(\mathrm{choose}\ y_w\mid x,y_w,y_l)=\sigma(r_w-r_l)$, giving loss $-\log\sigma(r_w-r_l)$. If rewards are 2 and 0, predicted preference probability is 0.8808 and loss 0.1269. The scores are relative: adding the same constant to both scores changes neither prediction nor loss. The model learns annotator preferences, which may disagree with truth or contain length and style bias.
 
 If reward rises while human quality falls, suspect reward overoptimization or distribution shift. Inspect sampled outputs and held-out comparisons, stratify by length and difficulty, compare KL and output diversity, and use calibrated human and verifiable checks. Improving a proxy is not proof of improving the actual objective.
 

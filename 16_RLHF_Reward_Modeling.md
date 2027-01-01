@@ -40,7 +40,7 @@ Annotators can prefer fluent or agreeable answers containing incorrect claims. I
 
 ### Q757. How does Bradley-Terry preference model work in practice?
 
-**Mechanism.** Bradley–Terry gives $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$. Minimize $-\log\sigma(r_w-r_l)$ with a numerically stable log-sigmoid.
+**Mechanism.** Given prompt $x$ and responses $y_w$ (chosen) and $y_l$ (rejected), Bradley–Terry gives the probability of preferring the chosen response as $P(\mathrm{choose}\ y_w\mid x,y_w,y_l)=\sigma(r_w-r_l)$. Minimize $-\log\sigma(r_w-r_l)$ with a numerically stable log-sigmoid.
 
 The model is trained so the chosen response has a higher score than the rejected response for the same prompt. For rewards 3 and 1, the difference is 2, preference probability is $1/(1+e^{-2})\approx0.8808$, and loss is $-\ln(0.8808)\approx0.1269$. Adding the same constant to both scores changes nothing, so absolute reward levels are not identifiable from pairwise comparisons alone. Use stable log-sigmoid arithmetic and check held-out comparisons by task and length.
 
@@ -568,7 +568,7 @@ Adding a shared offset leaves pairwise differences unchanged. Scaling scores cha
 
 ## Deep-dive laboratory: reward modeling and the reference policy
 
-Bradley–Terry modeling uses $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$. Its loss is $\mathrm{softplus}(-(r_w-r_l))$. Adding the same constant to both scores leaves comparisons unchanged. Use independent checks for calibration and robustness.
+For prompt $x$, Bradley–Terry models the probability of preferring response $y_w$ over response $y_l$ as $P(\mathrm{choose}\ y_w\mid x,y_w,y_l)=\sigma(r_w-r_l)$. Its loss is $\mathrm{softplus}(-(r_w-r_l))$. Adding the same constant to both scores leaves comparisons unchanged. Use independent checks for calibration and robustness.
 
 A common KL-regularized RL objective is
 

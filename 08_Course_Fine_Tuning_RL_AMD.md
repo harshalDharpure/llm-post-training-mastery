@@ -45,7 +45,7 @@ flowchart TD
 Traditional PPO-based RLHF may use actor, frozen reference, reward model and critic/value model. Actor produces and updates policy; reference penalizes drift; reward model estimates preference; critic predicts return. Some share base networks or use separate/scalar heads. Distinguish old behavior policy snapshot from fixed reference: old policy defines importance ratio; reference defines KL regularization.
 
 ### Reward model objective
-Pairwise Bradley–Terry preference: $P(y_w\succ y_l\mid x)=\sigma(r_\phi(x,y_w)-r_\phi(x,y_l))$.
+Given prompt $x$ and responses $y_w$ (chosen) and $y_l$ (rejected), Bradley–Terry models the probability of preferring the chosen response. $P(\mathrm{choose}\ y_w\mid x,y_w,y_l)=\sigma(r_\phi(x,y_w)-r_\phi(x,y_l))$.
 Loss $-\log\sigma(r_w-r_l)$. If rewards 2 and 0, preference prob=.880797, loss=.126928. Adding same constant to both scores changes neither probability nor loss; reward scale matters for RL. Train held-out preference accuracy and calibration, monitor length/position/sycophancy bias; evaluate on policy-generated responses to detect distribution shift.
 
 Typical RM architecture: decoder backbone and scalar head, select final valid response position. Unlike token-level LM head output V logits, RM returns scalar preference score (process rewards may score steps). Reward not reliable ground truth.

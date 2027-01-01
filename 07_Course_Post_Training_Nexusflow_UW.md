@@ -149,7 +149,7 @@ $$
 $$
 
 So $r(x,y)=\beta\log(\pi^*/\pi_{ref})+\beta\log Z(x)$.
-Bradley–Terry preference $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$. Prompt-dependent log Z cancels. Replace π* with trainable π:
+For prompt $x$ and responses $y_w$ (chosen) and $y_l$ (rejected), Bradley–Terry gives the probability of preferring the chosen response as $P(\mathrm{choose}\ y_w\mid x,y_w,y_l)=\sigma(r_w-r_l)$. Prompt-dependent log Z cancels. Replace π* with trainable π:
 
 $$
 L_{DPO}=-E\log\sigma(\beta[(\log\pi_w-\log\pi_l)-(\log\pi_{ref,w}-\log\pi_{ref,l})]).
